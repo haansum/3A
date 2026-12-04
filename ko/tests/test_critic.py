@@ -52,3 +52,4 @@ def test_face_down_hips_up_is_vetoed(tmp_path):
     z['xpos'][:, BODIES.index('chest'), 2] = 0.36
     np.savez(p, **z)
     assert 'hips_up' in [f['rule'] for f in critic.critique(p)['findings']]
+

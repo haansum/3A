@@ -17,6 +17,13 @@ TH = dict(limit_overshoot_deg=5.0, spike_rad_s=30.0, spike_window_s=0.033,
           assist_slack=1.02)
 
 
+def stagger_recover(events, pelvis_z, oc):
+    """-> (ok, value, limit): she never went down and ends with the pelvis up (concept E)"""
+    fp = oc.get('final_pelvis_min_z', 0.8)
+    ok = 'down' not in events and float(pelvis_z[-1]) >= fp
+    return ok, {'down': 'down' in events, 'final_pelvis_z': round(float(pelvis_z[-1]), 3)}, {'down': False, 'final_pelvis_z': fp}
+
+
 def canvas_penetration(gn, g1, g2, cd, flesh=None):
     """Deepest canvas penetration in mm -> (bony segments, fleshy segments).
 
@@ -144,6 +151,11 @@ def check(sim_path, lock):
         add(1, 'outcome_propped_then_down', ok,
             {'rope_contact_s': round(propped_time, 2), 'final_pelvis_z': round(float(pelvis_z[-1]), 3)},
             {'rope_contact_s': oc['rope_contact_min_s'], 'final_pelvis_z': oc['final_pelvis_max_z']})
+
+    if oc.get('name') == 'stagger_recover':
+        # stagger and recover (concept E, 2026-12-04): she never goes down and ends on her feet
+        import json as _json
+        add(1, 'outcome_stagger_recover', *stagger_recover(_json.loads(str(z['events'])), pelvis_z, oc))
 
     if oc.get('name') == 'stiff_back_escalate':
         import json as _json
