@@ -58,7 +58,7 @@ segments:
         set: {grapple.lower_m: 0.35, grapple.lower_s: 1.0, grapple.release_soft: 0.4, grapple.torso_delay: 0.6}
       - label: dropped fast
         set: {grapple.open_s: 0.3, grapple.away_s: 0.5}
-      - label: he holds her longer
+      - label: the opponent holds her longer
         set: {grapple.release_after: 13.0}
       - label: rolled off to her side
         set: {grapple.torso_delay: 1.2, grapple.release_soft: 0.4}

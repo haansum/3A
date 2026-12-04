@@ -245,8 +245,8 @@ def make_boxing_glove(name, coll, rgb=(0.36, 0.012, 0.016)):
 
 
 def make_attacker_segment(name, coll, kind, length, radius):
-    """one of his arm segments for a hold (track G): a capsule along local z centred on the
-    origin. Sleeves are a dark long-sleeve rash guard (reads at 640 px, and the cut at his
+    """one of the opponent's arm segments for a hold (track G): a capsule along local z centred on the
+    origin. Sleeves are a dark long-sleeve rash guard (reads at 640 px, and the cut at the opponent's
     shoulder disappears into dark cloth); hands are skin. Original design."""
     sleeve = _mat('KO_atk_sleeve', (0.025, 0.026, 0.03), 0.55)
     skin = _mat('KO_atk_skin', (0.55, 0.36, 0.27), 0.5)

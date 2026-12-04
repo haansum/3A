@@ -215,17 +215,17 @@ if phase == 'fight':
     from ko.sim.intensity import timed
     rate = timed(sets0.get('controller.consciousness.rate_changes'), t0, getp(L0, 'controller.consciousness.rate', 0.16))
     sq = timed(sets0.get('grapple.squeeze_changes'), t0, getp(L0, 'grapple.squeeze_m', 0.02))
-    cands += [('he tightens the squeeze', with_change(sets0, 'grapple.squeeze_changes', [t0, sq + 0.014, 0.8])),
-              ('he loosens a little', with_change(sets0, 'grapple.squeeze_changes', [t0, max(0.0, sq - 0.012), 0.8])),
+    cands += [('the opponent tightens the squeeze', with_change(sets0, 'grapple.squeeze_changes', [t0, sq + 0.014, 0.8])),
+              ('the opponent loosens a little', with_change(sets0, 'grapple.squeeze_changes', [t0, max(0.0, sq - 0.012), 0.8])),
               ('she fades faster', with_change(sets0, 'controller.consciousness.rate_changes', [t0, rate * 1.7, 0.4])),
               ('she holds on longer', with_change(sets0, 'controller.consciousness.rate_changes', [t0, rate * 0.55, 0.4]))]
     keys = getp(L0, 'motion.reference.keys', [])
     later = [kk for kk in keys if kk['t'] > t0]
     if later:
         anchor = later[0]['t']                       # the next key stays: the past is untouched
-        for lab, seq in (('she reaches back for his head', ['stand_reach_back', 'stand_hand_fight_a']),
-                         ('two-on-one pull on his forearm', ['stand_pull_down', 'stand_pull_down']),
-                         ('she bends forward to drag him', ['stand_lean_forward', 'stand_pull_down']),
+        for lab, seq in (("she reaches back for the opponent's head", ['stand_reach_back', 'stand_hand_fight_a']),
+                         ("two-on-one pull on the opponent's forearm", ['stand_pull_down', 'stand_pull_down']),
+                         ('she bends forward to drag the opponent', ['stand_lean_forward', 'stand_pull_down']),
                          ('frantic hand fight', ['stand_hand_fight_b', 'stand_hand_fight_a', 'stand_hand_fight_b'])):
             new = [kk for kk in keys if kk['t'] <= anchor]
             step = 0.35 if lab.startswith('frantic') else 0.6
@@ -248,7 +248,7 @@ elif phase == 'out':
               ('head lolls harder', with_change(sets0, 'controller.ko.tone_changes.neck', [t0, 0.3, 0.6]))]
     # release timing only when the change lands inside this window (otherwise the option looks
     # identical to 'as is' here; owner feedback 2026-11-22)
-    for dr, lab in ((-2.0, 'he lets go 2 s sooner'), (2.0, 'he holds her 2 s longer')):
+    for dr, lab in ((-2.0, 'the opponent lets go 2 s sooner'), (2.0, 'the opponent holds her 2 s longer')):
         t_new, t_old = ev['out'] + rel + dr, ev['out'] + rel
         if t0 + 0.3 < min(t_new, t_old) and min(t_new, t_old) < t1:
             s2 = copy.deepcopy(sets0)
@@ -257,7 +257,7 @@ elif phase == 'out':
     if t0 + 0.3 < ev['out'] + rel - 3.0 < t1 - 0.5:
         s2 = copy.deepcopy(sets0)
         s2['grapple.release_after'] = max(0.5, (t0 + 0.6) - ev['out'])
-        cands.append(('he lets go now', s2))
+        cands.append(('the opponent lets go now', s2))
 else:
     from ko.sim.intensity import timed
     dec = timed(sets0.get('controller.consciousness.wake.decay_changes'), t0, getp(L0, 'controller.consciousness.wake.decay', 0.15))

@@ -12,9 +12,9 @@ overrides:
   sim: {start: standing}
   grapple: {lift_m: 0.16, lift_s: 1.2, torso_delay: 0.6, lower_m: 0.65, lower_s: 1.2, release_soft: 0.4}
   # standing release (owner 2026-11-18: the fall looked inorganic: she stood on rigid tonic legs,
-  # then jackknifed forward and curled up while the waking kicks fired mid-fall): he lowers her
-  # 0.65 m over 1.2 s before opening his arms while her knees fold into a sit (sit_back), the
-  # tonic drains in 0.4 s, his body stays behind her 0.6 s longer so she slumps back into it, and
+  # then jackknifed forward and curled up while the waking kicks fired mid-fall): the opponent lowers her
+  # 0.65 m over 1.2 s before opening the opponent's arms while her knees fold into a sit (sit_back), the
+  # tonic drains in 0.4 s, the opponent's body stays behind her 0.6 s longer so she slumps back into it, and
   # she stays out 1.5 s after the release before coming round. (Dropping her without the lowering
   # put her on her knees and onto her face, hips up.)
   # tonic posture as a ratchet that pulses while it climbs (owner 2026-11-18): 10 irregular

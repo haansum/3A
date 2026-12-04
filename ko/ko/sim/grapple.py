@@ -1,13 +1,14 @@
 """Two-body scaffold for holds (handoff track G2): an unseen torso anchor and two arms behind her.
 
-Owner 2026-11-16: first choke is a rear-naked choke, both seated; only his arms are rendered.
+Owner 2026-11-16: first choke is a rear-naked choke, both seated; only the opponent's arms are rendered.
+The opponent is a woman (owner 2026-12-04); comments say 'the opponent' so 'her' stays the fighter.
 
 Every attacker piece (torso anchor, upper arm, forearm, hand per side) is a free body welded
 to a kinematic target (a mocap body) through a SOFT weld, so the arms give under her weight
-and her hands can move them a little; nothing about him is a controller. Targets are authored
+and her hands can move them a little; nothing about the opponent is a controller. Targets are authored
 as points in her neck frame, taken once when the hold starts (C = midway between her neck and
 head origins, f = her facing, l = her left, u = up), so no inverse kinematics is needed. The
-frame is then fixed in the world: he sits behind her and does not follow her.
+frame is then fixed in the world: the opponent sits behind her and does not follow her.
 
 Phases (seconds, all authored, tuned by eye):
   loose    arms around her, not tight                 t < close_at
@@ -18,7 +19,7 @@ Phases (seconds, all authored, tuned by eye):
   (standing: `lower_m` lowers her over `lower_s` before the open; then `tip_back_deg`
   swings the hold back and down about her hips over `tip_s`, so she goes over backward)
 
-The squeeze score is an animation signal, not physiology: the normal contact force from his
+The squeeze score is an animation signal, not physiology: the normal contact force from the opponent's
 arms on her neck and head, split by side in her neck frame, score = 2 * min(left, right) / her
 weight. Nothing here is calibrated to real force or pressure values.
 """
@@ -30,9 +31,9 @@ RADIUS = {'torso': 0.11, 'upper_arm_R': 0.042, 'forearm_R': 0.035, 'hand_R': 0.0
 MASS = {'torso': 20.0, 'upper_arm_R': 1.6, 'forearm_R': 0.9, 'hand_R': 0.3,
         'upper_arm_L': 1.6, 'forearm_L': 0.9, 'hand_L': 0.3}
 
-# segment end points in her neck frame (f, l, u) metres. His right arm chokes: biceps along the
+# segment end points in her neck frame (f, l, u) metres. The opponent's right arm chokes: biceps along the
 # right side of her neck, elbow in front of her throat, forearm back along the left side, right
-# hand on his left biceps; his left forearm folds up behind her head. Eyeballed.
+# hand on the opponent's left biceps; the opponent's left forearm folds up behind her head. Eyeballed.
 LOCKED = {
     # sized to Mosin's arms (owner 2026-11-18: "the arms come from mosin"): upper arm 0.20 m,
     # forearm 0.20 m, shoulders tucked in close behind her (petite arms have to reach round)
@@ -52,8 +53,8 @@ LOOSE_SHIFT = {'upper_arm_R': ((0, 0, 0), (0.05, -0.03, -0.06)), 'forearm_R': ((
 SQUEEZE_DIR = {'upper_arm_R': ((0, 0, 0), (-1.0, 0.0, 0.0)), 'forearm_R': ((-1.0, 0.0, 0.0), (0.0, -0.6, 0.0)),
                'hand_R': ((0.0, -0.6, 0.0), (0.0, -0.6, 0.0)), 'forearm_L': ((0, 0, 0), (0.6, 0.0, 0.0)),
                'hand_L': ((0.6, 0.0, 0.0), (0.6, 0.0, 0.0))}
-# open, two stages (shifts from LOCKED, frame coords). Stage 1: his right elbow swings out to her
-# right, his right hand slides forward along her left jaw, his left hand comes out from behind
+# open, two stages (shifts from LOCKED, frame coords). Stage 1: the opponent's right elbow swings out to her
+# right, the opponent's right hand slides forward along her left jaw, the opponent's left hand comes out from behind
 # her head to her left. Stage 2: the right hand comes round in front to her right side. Each
 # arm ends clear of her on its own side, so the withdrawal never drags through her.
 OPEN1 = {'upper_arm_R': ((0, -0.03, 0), (0.05, -0.20, -0.06)), 'forearm_R': ((0.05, -0.20, -0.06), (0.22, -0.02, -0.06)),
@@ -201,8 +202,8 @@ class Grapple:
         w1 = w2 = w_away = w_low = w_tip = w_pull = 0.0
         if self.t_out is not None:
             t_rel = self.t_out + c.get('release_after', 2.5)
-            # standing holds (2026-11-18): he lowers her first (lower_m over lower_s) and only
-            # then opens his arms, so she ends sitting against him instead of dropping in a heap
+            # standing holds (2026-11-18): the opponent lowers her first (lower_m over lower_s) and only
+            # then opens the opponent's arms, so she ends sitting against the opponent instead of dropping in a heap
             lower_m, lower_s = c.get('lower_m', 0.0), c.get('lower_s', 1.2)
             w_low = _smooth((t - t_rel) / lower_s) if lower_m else 0.0
             t_tip = t_rel + (lower_s if lower_m else 0.0)
@@ -210,7 +211,7 @@ class Grapple:
             w_tip = _smooth((t - t_tip) / tip_s) if tip_s else 0.0
             # pull back (owner 2026-11-24: "the arms do not drop with her, they move back and
             # release"): the hold draws straight back at its height by pull_back_m over pull_s,
-            # then opens; her knees go as he lets go and she falls back away from his arms
+            # then opens; her knees go as the opponent lets go and she falls back away from the opponent's arms
             pull_s = c.get('pull_s', 0.7) if c.get('pull_back_m') else 0.0
             w_pull = _smooth((t - t_tip - tip_s) / pull_s) if pull_s else 0.0
             t_open, os_ = t_tip + tip_s + pull_s, c.get('open_s', 0.6)
@@ -224,7 +225,7 @@ class Grapple:
             q = q + (1 - w2) * w1 * np.array(o1[k]) + w2 * np.array(o2[k])
             side = 0.0 if s == 'torso' else (-1.0 if s.endswith('_R') else 1.0)
             if s == 'torso' and self.t_out is not None and c.get('torso_delay'):
-                # his body stays behind her a little longer, so she sits back into it as her
+                # the opponent's body stays behind her a little longer, so she sits back into it as her
                 # knees go instead of pitching forward when the arms open (2026-11-18)
                 w_away = _smooth((t - t_open - 2 * os_ - c['torso_delay']) / c.get('away_s', 1.2))
             q = q + w_away * (AWAY * (1.6 if s != 'torso' else 1.0) + np.array([0.0, side * AWAY_SIDE, 0.0]))
@@ -289,7 +290,7 @@ class Grapple:
             events['release'] = t
         c = self.cfg
         if self.t_out is not None and c.get('release_soft', 0.0):
-            # once his arms start to open they go loose (weld time constant -> release_soft s), so
+            # once the opponent's arms start to open they go loose (weld time constant -> release_soft s), so
             # her slumped head pushes them aside instead of being lifted by them (2026-11-18)
             t_open = (self.t_out + c.get('release_after', 2.5) + (c.get('lower_s', 1.2) if c.get('lower_m') else 0.0)
                       + (c.get('tip_s', 1.0) if c.get('tip_back_deg') else 0.0)
