@@ -66,6 +66,45 @@ OPEN2 = {'upper_arm_R': ((0, -0.06, 0), (0.05, -0.28, -0.10)), 'forearm_R': ((0.
 AWAY = np.array([-1.1, 0.0, 0.9])          # whole attacker withdraws back and up (frame units)
 AWAY_SIDE = 0.12                             # ...and each arm further out to its own side
 
+# -- standing guillotine (owner 2026-12-04, concept C) --------------------------------------
+# The opponent stands in FRONT of her (only the opponent's arms render), so 'upper_arm_R' (the
+# opponent's right) is on her left (+l). She starts snapped down (reference pose snapped_down_*):
+# bent at the hips, neck horizontal, head under the opponent's right armpit, the opponent's torso beside
+# her head on her right. The opponent's right upper arm runs over the back of her neck and down her left
+# side, the forearm under her throat to her right, where the opponent's hands clasp. Frame is her neck
+# frame when the hold starts (snapped down, probe 2026-12-04: neck axis ~horizontal along f).
+# All eyeballed.
+G_LOCKED = {
+    'torso': ((0.04, -0.44, -0.12), (0.04, -0.44, 0.20)),
+    'upper_arm_R': ((0.02, -0.08, 0.22), (0.0, 0.12, -0.05)),
+    'forearm_R': ((0.0, 0.12, -0.05), (0.02, -0.13, -0.08)),
+    'hand_R': ((0.02, -0.13, -0.08), (0.04, -0.16, -0.04)),
+    'upper_arm_L': ((0.02, -0.50, 0.16), (0.20, -0.36, -0.06)),
+    'forearm_L': ((0.20, -0.36, -0.06), (0.05, -0.16, -0.03)),
+    'hand_L': ((0.05, -0.16, -0.03), (0.04, -0.13, 0.01)),
+}
+# loose: the wrap not yet tight, forearm hanging lower under her throat, elbow further out
+G_LOOSE_SHIFT = {'upper_arm_R': ((0.0, 0.0, 0.06), (0.0, 0.05, -0.03)), 'forearm_R': ((0.0, 0.04, -0.03), (0.0, 0.0, -0.06)),
+                 'hand_R': ((0.0, 0.0, -0.06), (0.0, 0.0, -0.06)), 'forearm_L': ((0, 0, 0), (0.0, 0.0, -0.06)),
+                 'hand_L': ((0.0, 0.0, -0.06), (0.0, 0.0, -0.06))}
+# squeeze: the forearm lifts up into her throat (the opponent arches up)
+G_SQUEEZE_DIR = {'upper_arm_R': ((0, 0, 0), (0.0, 0.0, 1.0)), 'forearm_R': ((0.0, 0.0, 1.0), (0.0, 0.0, 1.0)),
+                 'hand_R': ((0.0, 0.0, 1.0), (0.0, 0.0, 1.0)), 'forearm_L': ((0, 0, 0), (0.0, 0.0, 1.0)),
+                 'hand_L': ((0.0, 0.0, 1.0), (0.0, 0.0, 1.0))}
+# open: the clasp breaks; the right arm lifts up off the back of her neck and out to her left, the
+# left arm drops away to her right; both clear of her head as it goes down
+G_OPEN1 = {'upper_arm_R': ((0, 0, 0.06), (0.0, 0.08, 0.16)), 'forearm_R': ((0.0, 0.08, 0.16), (0.06, 0.04, 0.20)),
+           'hand_R': ((0.06, 0.04, 0.20), (0.06, 0.04, 0.20)), 'forearm_L': ((0, -0.04, 0), (0.06, -0.18, -0.02)),
+           'hand_L': ((0.06, -0.18, -0.02), (0.06, -0.18, -0.02))}
+G_OPEN2 = {'upper_arm_R': ((0, 0, 0.12), (0.0, 0.12, 0.32)), 'forearm_R': ((0.0, 0.12, 0.32), (0.10, 0.10, 0.40)),
+           'hand_R': ((0.10, 0.10, 0.40), (0.10, 0.10, 0.40)), 'upper_arm_L': ((0, -0.04, 0), (0.04, -0.10, 0.04)),
+           'forearm_L': ((0.04, -0.10, 0.04), (0.10, -0.30, 0.0)), 'hand_L': ((0.10, -0.30, 0.0), (0.10, -0.30, 0.0))}
+G_AWAY = np.array([0.7, -0.45, 0.3])       # the opponent steps back, away to her right, and straightens
+
+HOLDS = {'rnc': dict(locked=LOCKED, loose=LOOSE_SHIFT, squeeze=SQUEEZE_DIR, open1=OPEN1, open2=OPEN2, away=AWAY),
+         'guillotine': dict(locked=G_LOCKED, loose=G_LOOSE_SHIFT, squeeze=G_SQUEEZE_DIR, open1=G_OPEN1,
+                            open2=G_OPEN2, away=G_AWAY)}
+
 
 def _smooth(u):
     u = min(max(u, 0.0), 1.0)
@@ -99,8 +138,11 @@ def _quat_z_to(v):
 class Grapple:
     def __init__(self, cfg):
         self.cfg = dict(cfg)
-        self.locked = self._fit_lengths(LOCKED, self.cfg.get('upper_m'), self.cfg.get('forearm_m'))
+        self.hold = HOLDS[self.cfg.get('type', 'rnc')]
+        self.locked = self._fit_lengths(self.hold['locked'], self.cfg.get('upper_m'), self.cfg.get('forearm_m'))
         self.on = False
+        self.events_ref = None
+        self._C0z, self._sag = None, 0.0
         self.frame = None                 # (C, f, l, u) once the hold starts
         self.t_out = None
         self.log = {'seg': [], 'force_L': [], 'force_R': [], 'score': [], 'phase': []}
@@ -189,17 +231,26 @@ class Grapple:
         """segment end points (frame coords) at time t, by phase"""
         c = self.cfg
         a, b = (np.array(x, float) for x in self.locked[s])
-        ls = LOOSE_SHIFT.get(s, ((0, 0, 0), (0, 0, 0)))
-        sq = SQUEEZE_DIR.get(s, ((0, 0, 0), (0, 0, 0)))
-        o1 = OPEN1.get(s, ((0, 0, 0), (0, 0, 0)))
-        o2 = OPEN2.get(s, ((0, 0, 0), (0, 0, 0)))
+        H = self.hold
+        ls = H['loose'].get(s, ((0, 0, 0), (0, 0, 0)))
+        sq = H['squeeze'].get(s, ((0, 0, 0), (0, 0, 0)))
+        o1 = H['open1'].get(s, ((0, 0, 0), (0, 0, 0)))
+        o2 = H['open2'].get(s, ((0, 0, 0), (0, 0, 0)))
         t_close, close_s = c.get('close_at', 0.3), c.get('close_s', 0.7)
         w_loose = 1.0 - _smooth((t - t_close) / close_s)
         w_sq = c.get('squeeze_m', 0.03) * _smooth((t - t_close - close_s) / c.get('squeeze_s', 2.5))
         if c.get('squeeze_changes'):         # [[t0, metres, ramp]]: retune the squeeze from t0 on
             from .intensity import timed
             w_sq = timed(c['squeeze_changes'], t, w_sq)
-        w1 = w2 = w_away = w_low = w_tip = w_pull = 0.0
+        w1 = w2 = w_away = w_low = w_tip = w_pull = w_shift = 0.0
+        # sag (guillotine): as she fades her knees go and the opponent's arms follow her head down
+        # by sag_m over sag_s from the `sag_after` event; the opponent's torso stays standing
+        w_sag = 0.0
+        if c.get('sag_m') and self.events_ref is not None and c.get('sag_after', 'fading') in self.events_ref:
+            if c.get('sag_follow'):
+                w_sag = self._sag / c['sag_m']       # follows her neck down (step())
+            else:
+                w_sag = _smooth((t - self.events_ref[c.get('sag_after', 'fading')]) / c.get('sag_s', 3.0))
         if self.t_out is not None:
             t_rel = self.t_out + c.get('release_after', 2.5)
             # standing holds (2026-11-18): the opponent lowers her first (lower_m over lower_s) and only
@@ -214,7 +265,12 @@ class Grapple:
             # then opens; her knees go as the opponent lets go and she falls back away from the opponent's arms
             pull_s = c.get('pull_s', 0.7) if c.get('pull_back_m') else 0.0
             w_pull = _smooth((t - t_tip - tip_s) / pull_s) if pull_s else 0.0
-            t_open, os_ = t_tip + tip_s + pull_s, c.get('open_s', 0.6)
+            # release shift (guillotine, 2026-12-04): before opening, the arms carry her head and
+            # shoulders by release_shift [f, l, u] m over shift_s, so she folds down onto one side
+            # instead of pitching forward into the opponent's legs
+            shift_s = c.get('shift_s', 1.0) if c.get('release_shift') else 0.0
+            w_shift = _smooth((t - t_tip - tip_s - pull_s) / shift_s) if shift_s else 0.0
+            t_open, os_ = t_tip + tip_s + pull_s + shift_s, c.get('open_s', 0.6)
             w1 = _smooth((t - t_open) / os_)
             w2 = _smooth((t - t_open - os_) / os_)
             w_away = _smooth((t - t_open - 2 * os_) / c.get('away_s', 1.2))
@@ -228,7 +284,12 @@ class Grapple:
                 # the opponent's body stays behind her a little longer, so she sits back into it as her
                 # knees go instead of pitching forward when the arms open (2026-11-18)
                 w_away = _smooth((t - t_open - 2 * os_ - c['torso_delay']) / c.get('away_s', 1.2))
-            q = q + w_away * (AWAY * (1.6 if s != 'torso' else 1.0) + np.array([0.0, side * AWAY_SIDE, 0.0]))
+            q = q + w_away * (self.hold['away'] * (1.6 if s != 'torso' else 1.0) + np.array([0.0, side * AWAY_SIDE, 0.0]))
+            if s != 'torso':
+                if w_sag:
+                    q = q + np.array([0.0, 0.0, -c['sag_m'] * w_sag])
+                if w_shift:
+                    q = q + np.asarray(c['release_shift'], float) * w_shift
             # lift (standing variant, toes off the canvas): the whole hold rises by lift_m once
             # locked, and comes back down as it opens
             lift = c.get('lift_m', 0.0)
@@ -284,6 +345,15 @@ class Grapple:
     def step(self, d, t, events):
         if not self.on:
             return
+        self.events_ref = events
+        c = self.cfg
+        if c.get('sag_follow') and c.get('sag_after', 'fading') in events and 'release' not in events:
+            # the opponent's arms follow her neck down as her knees go (guillotine, 2026-12-04): a
+            # timed drop lost her when her legs gave faster than it (g3), and the choke let go
+            if self._C0z is None:
+                self._C0z = float(self._frame_now(d)[0][2])
+            dz = min(max(self._C0z - float(self._frame_now(d)[0][2]), 0.0), c['sag_m'])
+            self._sag += (dz - self._sag) * min(1.0, self.m.opt.timestep / c.get('sag_tau', 0.25))
         if self.t_out is None and 'out' in events:
             self.t_out = events['out']
         if self.t_out is not None and 'release' not in events and t >= self.t_out + self.cfg.get('release_after', 2.5):
@@ -294,7 +364,8 @@ class Grapple:
             # her slumped head pushes them aside instead of being lifted by them (2026-11-18)
             t_open = (self.t_out + c.get('release_after', 2.5) + (c.get('lower_s', 1.2) if c.get('lower_m') else 0.0)
                       + (c.get('tip_s', 1.0) if c.get('tip_back_deg') else 0.0)
-                      + (c.get('pull_s', 0.7) if c.get('pull_back_m') else 0.0))
+                      + (c.get('pull_s', 0.7) if c.get('pull_back_m') else 0.0)
+                      + (c.get('shift_s', 1.0) if c.get('release_shift') else 0.0))
             w = _smooth((t - t_open) / c.get('open_s', 0.6))
             for s_ in SEGS:
                 if s_ != 'torso':

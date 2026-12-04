@@ -147,7 +147,9 @@ class Consciousness:
         elif self._min[0] is not None and 'L_min' not in events and L > self._min[1] + 1e-6:
             events['L_min'] = self._min[0]
             event_data['L_min'] = {'L': self._min[1]}
+        # a choke only 'recovers' after a real fade: a brief dip while the hold settles (guillotine
+        # snap-in, 2026-12-04) latched recovery and left her at full tone for the whole take
         if self.driver != 'strike' and L >= 0.999 and t > self.t0 + 1e-6 and self.t_rec is None \
-                and self._min[1] < 0.999:
+                and self._min[1] < 0.999 and (self.driver != 'choke' or 'fading' in events):
             self.t_rec = t
             events['recovered'] = t

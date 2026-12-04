@@ -335,3 +335,19 @@ def make(cfg):
         return Procedural(cfg['keys'])
     raise NotImplementedError('reference type "bvh" is the planned mocap/dispatch path; '
                               'not implemented yet')
+
+# snapped down (standing guillotine, owner 2026-12-04): bent at the hips under the opponent's arm, knees
+# soft, head down in line with her trunk, both hands two-on-one on the opponent's forearm at her throat.
+# Eyeballed.
+POSES['snapped_down_a'] = {**POSES['stand_base'], 'spine_flex': 28, 'chest_flex': 22, 'neck_flex': 6, 'head_flex': -10,
+                           'thigh_L_flex': 48, 'shin_L_flex': 36, 'thigh_R_flex': 42, 'shin_R_flex': 30,
+                           'foot_L_dorsi': 12, 'foot_R_dorsi': 10,
+                           'upper_arm_L_abd': -38, 'upper_arm_L_flex': 55, 'forearm_L_flex': 95, 'hand_L_flex': 30,
+                           'upper_arm_R_abd': -40, 'upper_arm_R_flex': 50, 'forearm_R_flex': 100, 'hand_R_flex': 30}
+POSES['snapped_down_b'] = {**POSES['snapped_down_a'], 'upper_arm_L_flex': 48, 'forearm_L_flex': 105,
+                           'upper_arm_R_flex': 62, 'forearm_R_flex': 90, 'chest_twist': 6, 'neck_twist': -6,
+                           'shin_L_flex': 42, 'shin_R_flex': 26}
+# knees giving under a standing hold (guillotine, 2026-12-04): knees fold down toward the canvas,
+# hips stay bent, feet plantar. The target only shapes the fold; low tone lets gravity do it.
+POSES['kneel_sag'] = {'thigh_L_flex': 35, 'shin_L_flex': 115, 'foot_L_dorsi': -25, 'thigh_L_abd': 10,
+                      'thigh_R_flex': 30, 'shin_R_flex': 120, 'foot_R_dorsi': -28, 'thigh_R_abd': 8}
