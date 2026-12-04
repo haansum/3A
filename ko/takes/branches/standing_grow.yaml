@@ -63,17 +63,11 @@ picks:
 - {window: 6, option: 1, t0: 18.0, t1: 22.0, label: the opponent holds her 2 s longer, camera_label: front-left 3/4, clip: /home/user/3A/ko/build/grow/standing_grow/win6/opt1/win6_opt1_clean.mp4}
 - {window: 7, option: 2, t0: 22.0, t1: 28.0, label: legs go out as she falls, camera_label: front-left 3/4, clip: /home/user/3A/ko/build/grow/standing_grow/win7/opt2/win7_opt2_clean.mp4}
 next_options:
-- label: comes round (wake model)
-  set: &wm {grapple.wake_jerks: quiet, controller.ko.wake_motor: {not_before: 28.0}}
-- label: comes round (wake model)
-  set: *wm
+# window 8 (2026-12-04): owner said "Finish A". The five 28 s options above were narrowed to the wake
+# model they were built on, extended with the groggy stage (roll to her side, prop on the elbow, sit-up
+# attempt; capped roll assist, tuned by eye) and the heels' grip coming back as she comes round.
+- label: comes round, rolls to her side, props up (wake model)
+  set: {grapple.wake_jerks: quiet, sim.slide: {after: release, t: 1.2, friction: 0.35, restore: {after: waking, t: 4.0, ramp: 1.0}},
+        controller.ko.wake_motor: {not_before: 28.0, groggy: {after_s: 5.0, until: 11.5}, roll_assist: {nm: 110}}}
   camera: high front-right, closer
-- label: comes round, other order
-  set: {grapple.wake_jerks: quiet, controller.ko.wake_motor: {not_before: 28.0, variant: 1}}
-  camera: high front-right, closer
-- label: comes round quieter
-  set: {grapple.wake_jerks: quiet, controller.ko.wake_motor: {not_before: 28.0, startle: {amp: 0.12}, moves: {gap: 1.3}, fidget: {gap: 0.9}, twitch: {rate: 1.5, tail: 0.3}}}
-  camera: high front-right, closer
-- label: comes round livelier
-  set: {grapple.wake_jerks: quiet, controller.ko.wake_motor: {not_before: 28.0, startle: {amp: 0.24}, moves: {gap: 0.65, kick_p: 1.0}, twitch: {rate: 3.5, tail: 1.0}}}
-  camera: high front-right, closer
+next_window_s: 14.0
