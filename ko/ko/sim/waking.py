@@ -107,7 +107,12 @@ def _moves_library(side, rng, head_to=0.0):
         'sit_attempt': ({'neck_flex': rng.uniform(25, 35), 'head_flex': rng.uniform(5, 12), 'chest_flex': rng.uniform(18, 26),
                          'spine_flex': rng.uniform(15, 25), 'upper_arm_L_flex': rng.uniform(-35, -25),
                          'upper_arm_R_flex': rng.uniform(-35, -25), 'forearm_L_flex': rng.uniform(70, 90),
-                         'forearm_R_flex': rng.uniform(70, 90)}, ('trunk', 'neck', 'arm_L', 'arm_R')),
+                         'forearm_R_flex': rng.uniform(70, 90),
+                         # legs pressed down as the counterweight; without it the trunk crunch swung both
+                         # knees up (critic: foot 0.37 m, knee 0.54 m)
+                         'thigh_L_flex': rng.uniform(5, 12), 'thigh_R_flex': rng.uniform(5, 12),
+                         'shin_L_flex': rng.uniform(15, 25), 'shin_R_flex': rng.uniform(15, 25)},
+                        ('trunk', 'neck', 'arm_L', 'arm_R', 'leg_L', 'leg_R')),
     }
 
 
@@ -249,7 +254,7 @@ class WakeMotor:
                 # momentum (the far knee and arm thrown across), so it is quicker
                 rise, hold = (rng.uniform(0.6, 0.85) if name == 'roll_side' else rng.uniform(1.2, 1.8)), rng.uniform(0.8, 2.0)
                 lapse = name == 'sit_attempt' and rng.random() < 0.5
-            ret = rng.uniform(0.15, 0.3) if lapse else rng.uniform(0.35, 0.5) if kick else rng.uniform(0.7, 1.2) * slow
+            ret = rng.uniform(0.4, 0.55) if (lapse and name == 'sit_attempt') else rng.uniform(0.15, 0.3) if lapse else rng.uniform(0.35, 0.5) if kick else rng.uniform(0.7, 1.2) * slow
             ret_frac = 1.0 if (lapse or kick) else rng.uniform(0.35, 0.9)
             if name == 'roll_side' and not lapse:
                 ret_frac = rng.uniform(0.2, 0.5)          # she stays partly on her side
@@ -264,8 +269,8 @@ class WakeMotor:
             self.log.append({'t0': round(t0, 2), 'move': name + (' + kick out' if kick else ''), 'side': side if 'head' not in name else '-',
                              'rise': round(rise, 2), 'hold': round(hold, 2), 'lapse': bool(lapse)})
             t = t0 + min(rng.gamma(3.0, mv['gap'] / 3.0), 1.6 * mv['gap'])    # no long dead gaps (v3 review)
-            if 'head' not in name and rng.random() < 0.65:
-                side = 'L' if side == 'R' else 'R'
+            if 'head' not in name and rng.random() < 0.65 and name not in ('roll_side', 'prop_elbow'):
+                side = 'L' if side == 'R' else 'R'     # roll, prop and sit share the side she lies on
 
     # -- target / tone (called from the controller each step) ------------------------------
     def modify(self, t, events, tone_r, target):
@@ -358,6 +363,7 @@ class WakeMotor:
         return np.radians(amp_deg) * (1 + (b['amp'] - 1) * k) * np.sin(self._ph)
 
     def _roll_assist(self, d, t):
+        _sm = lambda x: 0.5 - 0.5 * np.cos(np.pi * min(max(x, 0.0), 1.0))
         """capped external torque about her long axis while a roll_side move rises and holds
         (2026-12-04, concept A). The body model's trunk twists only ~45 deg in all and has no
         shoulder blades, so the far knee and arm swinging across could not roll her from her back
@@ -371,7 +377,14 @@ class WakeMotor:
         m = ctl.m
         for mv in self.moves:
             t0, rise, hold, ret, ret_frac, pv, mask, ridx, tone, name, lapse, rel = mv
-            if name != 'roll_side' or not (t0 <= t < t0 + rise + hold):
+            if name != 'roll_side':
+                continue
+            # stays on: a prop on the elbow that follows the roll keeps her on her side until it ends
+            t_end = t0 + rise + hold
+            for nx in self.moves:
+                if nx[9] == 'prop_elbow' and t0 < nx[0] <= t_end + 0.5:
+                    t_end = max(t_end, nx[0] + nx[1] + nx[2])
+            if not (t0 <= t < t_end):
                 continue
             side = self._side.get(id(mv), 'L')
             a = d.xpos[m.body('chest').id] - d.xpos[m.body('pelvis').id]
@@ -380,8 +393,7 @@ class WakeMotor:
             l /= max(np.linalg.norm(l), 1e-9)
             f = np.cross(l, a)                   # chest facing (left x head)
             sgn = (1.0 if side == 'L' else -1.0) * np.sign(np.cross(a, f) @ l)
-            u = (t - t0) / max(rise + hold, 1e-6)
-            env = np.sin(np.pi * min(max(u, 0.0), 1.0))
+            env = min(_sm((t - t0) / rise), _sm((t_end - t) / 0.8))
             # servo on chest facing: push while face-up, brake past her side so she lands on it, not prone
             e = float(np.clip((f[2] - c.get('target_fz', 0.2)) / 0.4, -1.0, 1.0))
             tq = sgn * float(c['nm']) * env * e * a
