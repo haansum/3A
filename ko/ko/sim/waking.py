@@ -252,7 +252,7 @@ class WakeMotor:
             if name in ('roll_side', 'prop_elbow', 'sit_attempt'):
                 # big efforts: held, and they mostly fail back part of the way; a roll needs
                 # momentum (the far knee and arm thrown across), so it is quicker
-                rise, hold = (rng.uniform(0.6, 0.85) if name == 'roll_side' else rng.uniform(1.2, 1.8)), rng.uniform(0.8, 2.0)
+                rise, hold = (rng.uniform(1.2, 1.6) if name == 'roll_side' else rng.uniform(1.2, 1.8)), rng.uniform(0.8, 2.0)
                 lapse = name == 'sit_attempt' and rng.random() < 0.5
             ret = rng.uniform(0.4, 0.55) if (lapse and name == 'sit_attempt') else rng.uniform(0.15, 0.3) if lapse else rng.uniform(0.35, 0.5) if kick else rng.uniform(0.7, 1.2) * slow
             ret_frac = 1.0 if (lapse or kick) else rng.uniform(0.35, 0.9)
@@ -370,7 +370,7 @@ class WakeMotor:
         (probe: chest stayed face-up). This stands in for the push off the canvas a real roll
         uses; tuned by eye, logged as event_data['roll_assist']."""
         import mujoco
-        c = self.c.get('roll_assist', {'nm': 45.0})
+        c = self.c.get('roll_assist', {'nm': 110.0})
         if not c or not c.get('nm'):
             return
         ctl = self.ctl
