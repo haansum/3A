@@ -1,0 +1,44 @@
+# Stagger and recover (owner 2026-12-04, concept E): a straight snaps her head back, her knees dip,
+# she takes catch steps backward (sloppy in proportion to how far her consciousness dipped) and
+# comes back to her stance. Intensity presets are the stagger + consciousness pairs below; the sweep
+# varies seed for organic variety. Every number is tuned by eye.
+character: izzy_leotard
+arena: ring
+archetype: stiff_back_hook
+seed: 1
+quality: draft
+shots: [live]
+render: {live_az: -70, live_dist: 3.4, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
+overrides:
+  sim: {duration: 4.5, perturb: 0.0}
+  arena: {rope_distance: 3.0, simulate_ropes: false}
+  motion:
+    assist_cap: 0.15
+    reference:
+      type: procedural
+      keys:
+        - {t: 0.0, pose: stance, advance: 0.0}
+        - {t: 0.6, pose: stance, advance: 0.0}
+  strike:
+    t: 0.62
+    impulse: 9.0
+    dir: [0.1, 1.0, 0.15]        # straight to the jaw, driving her back (+y is behind her)
+    offset: [0.0, -0.05, -0.04]
+  # medium (recovers, 3 seeds). light: impulse 6, L_min 0.75, steps 1, first_m 0.18 (recovers).
+  # heavy: impulse 12, L_min 0.25, hold 0.6, steps 4, first_m 0.45, dip_deg 28 - does NOT recover yet
+  # (2026-12-04: drifts to her right and goes down face first ~1 s after L returns; needs lateral foot placement)
+  stagger: {t: 0.62, dir: -1, steps: 3, first_m: 0.38, decay: 0.55, step_s: [0.24, 0.32], dip_deg: 18, lean_deg: 10, flail: 0.6,
+            assist: {cap_frac: 0.5, hz: 5.0, lift_m: 0.07}}
+  outcome: {name: stagger_recover}
+  controller:
+    # stepping is largely spinal: legs keep most of their authority through the dip (e1-e3: with
+    # identity curves the legs followed the catch steps at 45% and she sat down)
+    consciousness: {driver: flash, L_min: 0.45, drop: 0.06, hold: 0.35, recover: 1.6, target: follow, assist: scale, t_relax: 0.4,
+                    curves: {legs: [[0, 0], [0.3, 0.85], [1, 1]], trunk: [[0, 0], [0.3, 0.6], [1, 1]]}}
+    ko:
+      tier: flash
+      phases:
+        # impact: the head snaps back, the neck catches it a beat later
+        - {t: 0.0, rise: 0.02, hold: 0.10, fade: 0.25, regions: [neck], tone: 0.15}
+        - {t: 0.12, rise: 0.10, hold: 0.30, fade: 0.40, regions: [neck], tone: 0.6}
+    tremor: {hz: 9.0, amp_deg: 0.0, onset: 9.0}

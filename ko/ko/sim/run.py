@@ -115,7 +115,12 @@ def run(cfg, char_dir, out_dir=None, record=True):
     assert m.joint('root').dofadr[0] == 0
     ctl_cfg = dict(cfg['controller'], seed=sim.get('seed', 0), dt=dt)
     ctl = Controller(m, spec, ctl_cfg, spec['mass'])
-    ref = reference.make(cfg['motion']['reference'])
+    rcfg = cfg['motion']['reference']
+    if cfg.get('stagger'):                  # catch steps after the hit (stagger.py, concept E)
+        from .stagger import expand
+        keys_, plan_ = expand(cfg['stagger'], rcfg['keys'], sim.get('seed', 0))
+        rcfg = dict(rcfg, keys=keys_)
+    ref = reference.make(rcfg)
     # start heading (2026-12-04, concept D: her back to the ropes): yaw about z, + = counter-
     # clockwise from above. 0 = canonical (facing -y, toward the simulated rope side).
     yaw_ = np.radians(float(sim.get('yaw_deg', 0.0)))
@@ -173,6 +178,10 @@ def run(cfg, char_dir, out_dir=None, record=True):
                 jerks.append(ctl.wake_motor)
     ctl.set_inertia(d)
     p0 = d.xpos[ctl.pelvis].copy()
+    step_assist_ = None
+    if cfg.get('stagger'):
+        from .stagger import StepAssist
+        step_assist_ = StepAssist(cfg['stagger'], plan_, m, fwd, spec['mass'])
 
     body_ids = np.array([m.body(n).id for n in CANON])
     rope_ids = np.array([b for b in range(m.nbody) if m.body(b).name.startswith('rope')
@@ -260,6 +269,8 @@ def run(cfg, char_dir, out_dir=None, record=True):
         tone = ctl.apply(d, t, q_cmd, qd_cmd, breath)
         cap = 3.0 if settle else cfg['motion'].get('assist_cap', 0.15)
         wrench = ctl.root_assist(d, t, p0 + fwd * adv, fwd * vadv, cap)
+        if step_assist_ is not None:
+            step_assist_.apply(d, t)
         if rope_prev is not None:           # in-house rope element: transverse damping
             v = (d.xpos[rope_ids] - rope_prev) / dt
             rope_prev = d.xpos[rope_ids].copy()
@@ -368,6 +379,8 @@ def run(cfg, char_dir, out_dir=None, record=True):
     out['rope_names'] = np.array([m.body(b).name for b in rope_ids])
     out['mass'] = np.array(spec['mass'])
     out['events'] = np.array(json.dumps(ctl.events))
+    if step_assist_ is not None:
+        ctl.event_data['step_assist'] = {'peak_N': round(step_assist_.peak, 1), 'steps': len(step_assist_.plan)}
     if getattr(ctl, 'wake_motor', None) is not None:
         ctl.event_data['wake_motor'] = {'moves': ctl.wake_motor.log, 'twitches': len(ctl.wake_motor.pulses),
                                         'roll_assist_peak_nm': round(getattr(ctl.wake_motor, 'assist_peak', 0.0), 1)}
