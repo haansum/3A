@@ -351,3 +351,6 @@ POSES['snapped_down_b'] = {**POSES['snapped_down_a'], 'upper_arm_L_flex': 48, 'f
 # hips stay bent, feet plantar. The target only shapes the fold; low tone lets gravity do it.
 POSES['kneel_sag'] = {'thigh_L_flex': 35, 'shin_L_flex': 115, 'foot_L_dorsi': -25, 'thigh_L_abd': 10,
                       'thigh_R_flex': 30, 'shin_R_flex': 120, 'foot_R_dorsi': -28, 'thigh_R_abd': 8}
+# toppling sideways off the ropes (concept D, 2026-12-04): trunk and head fall to her right
+POSES['topple_side_R'] = {'spine_lat': -22, 'chest_lat': -16, 'neck_lat': -18, 'spine_flex': 4, 'chest_flex': 6,
+                          'neck_flex': 10}

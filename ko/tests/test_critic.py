@@ -42,3 +42,13 @@ def test_face_down_is_vetoed(tmp_path):
 def test_high_foot_flagged(tmp_path):
     r = critic.critique(_take(tmp_path, foot_z=0.4))
     assert [f['rule'] for f in r['findings']] == ['foot_high']
+
+
+def test_face_down_hips_up_is_vetoed(tmp_path):
+    p = _take(tmp_path, face_up=False)
+    import numpy as np
+    z = dict(np.load(p))
+    z['xpos'][:, BODIES.index('pelvis'), 2] = 0.5
+    z['xpos'][:, BODIES.index('chest'), 2] = 0.36
+    np.savez(p, **z)
+    assert 'hips_up' in [f['rule'] for f in critic.critique(p)['findings']]

@@ -28,6 +28,7 @@ RULES = {
     'lockstep':     ('minor', 'organic: left and right sides must not move in lockstep'),
     'jerky':        ('minor', 'slow groggy moves: smooth, minimum-jerk-like'),
     'plank':        ('major', 'organic falls: no stiff plank or jackknife on the way down'),
+    'hips_up':      ('veto', 'no crotch/butt framing: not folded face-down with her hips in the air (d1 2026-12-04)'),
 }
 
 TH = dict(prone_fz=-0.5, foot_high_m=0.30, knee_high_m=0.50, arm_ceiling_m=0.55, arm_L=0.5,
@@ -77,7 +78,8 @@ def critique(path, t0=None, t1=None):
     L = z['L'][sel]
     rng = z['joint_range']
     H = lambda b: xp[:, bn.index(b), 2]
-    down = H('chest') < 0.35                                # on the canvas
+    # on the canvas: chest low, or head low (d1: kneeling folded forward kept the chest at 0.36 m)
+    down = (H('chest') < 0.35) | (H('head') < 0.35)
     groggy = down & (L < TH['arm_L'])
     f = []
 
@@ -85,6 +87,9 @@ def critique(path, t0=None, t1=None):
         f.append({'rule': rule, 'severity': RULES[rule][0], 'when': when, 'detail': detail, 'why': RULES[rule][1]})
 
     fz = _quat_fwd(xq[:, bn.index('chest')])[:, 2]
+    r = _runs(down & (H('pelvis') > H('chest') + 0.12) & (H('head') < 0.35) & (fz < 0.0), t, 0.5)
+    if r:
+        add('hips_up', r, 'folded face-down, pelvis above chest')
     r = _runs(down & (fz < TH['prone_fz']), t, 0.5)
     if r:
         add('prone', r, f'chest facing z min {fz.min():+.2f}')
