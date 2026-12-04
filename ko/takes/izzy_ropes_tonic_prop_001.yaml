@@ -1,0 +1,31 @@
+# Propped on the ropes (owner 2026-12-04, concept D): she has backed up to the ropes, a straight
+# right drives her back into them, and a tonic extensor posture (legs locked, trunk rigid, arms
+# forward) is what keeps her upright, leaning on the top ropes. As the tone fades - her right leg
+# first - she slides and topples sideways off the ropes to the canvas. sim.yaw_deg 180 turns her so
+# her back is to the simulated rope side. Every number is tuned by eye.
+character: izzy_leotard
+arena: ring
+archetype: stiff_back_hook
+seed: 1
+quality: draft
+shots: [live]
+render: {live_az: -60, live_dist: 3.2, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
+overrides:
+  sim: {duration: 10.0, yaw_deg: 180, perturb: 0.0}
+  arena: {rope_distance: 0.75}
+  strike:
+    t: 0.62
+    impulse: 13.0
+    dir: [0.15, -1.0, 0.12]       # straight right to the jaw, driving her back into the ropes
+    offset: [0.0, 0.05, -0.04]    # her front is +y here (yaw 180)
+  outcome: {name: propped_then_down, rope_contact_min_s: 1.5, final_pelvis_max_z: 0.45}
+  controller:
+    ko:
+      phases:
+        # the tonic posture props her: locked legs, rigid trunk, arms floating forward
+        - {t: 0.0, rise: 0.04, hold: 3.2, fade: 2.2, regions: [leg_R], tone: 0.8, pose: extensor_legs}
+        - {t: 0.0, rise: 0.04, hold: 4.4, fade: 3.0, regions: [leg_L], tone: 0.8, pose: extensor_legs}
+        - {t: 0.0, rise: 0.05, hold: 3.8, fade: 3.0, regions: [trunk], tone: 0.6, pose: rigid_trunk}
+        - {t: 0.0, rise: 0.05, hold: 2.5, fade: 2.0, regions: [neck], tone: 0.35, pose: rigid_trunk}
+        - {t: 0.08, rise: 0.20, hold: 3.0, fade: 2.5, regions: [arm_L, arm_R], tone: 0.5, pose: arms_forward_ragged, stagger: {arm_R: 0.15}, jitter: 0.06}
+    tremor: {hz: 8.0, amp_deg: 1.2, onset: 1.0}

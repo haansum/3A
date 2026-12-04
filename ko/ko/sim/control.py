@@ -526,10 +526,10 @@ class Controller:
         if n > cap_frac * W:
             F *= cap_frac * W / n
         # keep the pelvis from pitching/rolling/yawing away (small-angle PD on its rotation)
-        R = d.xmat[self.pelvis].reshape(3, 3)
+        R = getattr(self, 'R0', np.eye(3)).T @ d.xmat[self.pelvis].reshape(3, 3)   # relative to start heading
         rv = 0.5 * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
         Ip = 0.1 * self.mass
-        T = -Ip * (wn * wn * rv + 2 * wn * (R @ d.qvel[3:6]))
+        T = getattr(self, 'R0', np.eye(3)) @ (-Ip * (wn * wn * rv + 2 * wn * (R @ d.qvel[3:6])))
         tcap = cap_frac * W * 0.3
         tn = np.linalg.norm(T)
         if tn > tcap:

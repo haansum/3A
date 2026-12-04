@@ -116,7 +116,12 @@ def run(cfg, char_dir, out_dir=None, record=True):
     ctl_cfg = dict(cfg['controller'], seed=sim.get('seed', 0), dt=dt)
     ctl = Controller(m, spec, ctl_cfg, spec['mass'])
     ref = reference.make(cfg['motion']['reference'])
-    fwd = np.array([0.0, -1.0, 0.0])
+    # start heading (2026-12-04, concept D: her back to the ropes): yaw about z, + = counter-
+    # clockwise from above. 0 = canonical (facing -y, toward the simulated rope side).
+    yaw_ = np.radians(float(sim.get('yaw_deg', 0.0)))
+    Rz_ = np.array([[np.cos(yaw_), -np.sin(yaw_), 0.0], [np.sin(yaw_), np.cos(yaw_), 0.0], [0.0, 0.0, 1.0]])
+    fwd = Rz_ @ np.array([0.0, -1.0, 0.0])
+    ctl.R0 = Rz_
     rng = np.random.default_rng(sim.get('seed', 0))
     sig = sim.get('perturb', 0.0)       # relative std of strike impulse/direction/timing
     strikes = []
@@ -135,6 +140,11 @@ def run(cfg, char_dir, out_dir=None, record=True):
     # initial pose: reference at t=0, feet on the canvas
     q0, _, _, _ = ref.sample(0.0)
     d.qpos[ctl.qadr] = ctl.pose_vec(q0)
+    if yaw_:
+        qy_ = np.array([np.cos(yaw_ / 2), 0.0, 0.0, np.sin(yaw_ / 2)])
+        q_ = np.zeros(4)
+        mujoco.mju_mulQuat(q_, qy_, d.qpos[3:7].copy())
+        d.qpos[3:7] = q_
     mujoco.mj_forward(m, d)
     if sim.get('start') == 'seated':        # sits on the canvas: lowest part of her, not the feet
         d.qpos[2] -= lowest_z(m, d, [m.geom(g).name for g in range(m.ngeom) if m.geom(g).name.startswith('g_')
