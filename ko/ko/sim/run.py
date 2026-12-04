@@ -92,7 +92,8 @@ def run(cfg, char_dir, out_dir=None, record=True):
                 m.geom_conaffinity[g_] |= 4
     slide_ = None
     if sim.get('slide'):
-        # {after: event, t: s after it, ramp: s, friction: value, segments: [...]}; see the step loop
+        # {after: event, t: s after it, ramp: s, friction: value, segments: [...],
+        #  restore: {after: event, t, ramp}}; see the step loop
         sl_ = sim['slide']
         cvs_ = m.geom('canvas').id
         bids_ = {m.body(s_).id for s_ in sl_.get('segments', ('foot_L', 'foot_R', 'shin_L', 'shin_R'))}
@@ -100,6 +101,7 @@ def run(cfg, char_dir, out_dir=None, record=True):
         rz_ = [g_ for g_ in range(m.ngeom) if g_ != cvs_ and m.geom_bodyid[g_] != 0 and g_ not in sg_]
         slide_ = {'after': sl_.get('after', 'release'), 't': float(sl_.get('t', 0.0)), 'ramp': float(sl_.get('ramp', 0.3)),
                   'friction': float(sl_['friction']), 'canvas': cvs_, 'f0': float(m.geom_friction[cvs_, 0]),
+                  'restore': sl_.get('restore'),
                   'geoms': sg_, 'raise': rz_, 'own': {g_: float(m.geom_friction[g_, 0]) for g_ in range(m.ngeom)}}
     if sim.get('limit_solref'):
         # soft end of range (owner 2026-11-17: joints spring at the end of their range; a hard
@@ -219,7 +221,19 @@ def run(cfg, char_dir, out_dir=None, record=True):
             # the listed segments' canvas contacts change (self contacts between body geoms
             # already at >= that value are unchanged). Explicit pairs keep their own friction.
             w_ = min(1.0, max(0.0, (t - ctl.events[slide_['after']] - slide_['t']) / max(slide_['ramp'], 1e-6)))
+            rs_ = slide_.get('restore')
+            if rs_ and rs_.get('after', 'waking') in ctl.events:
+                # grip back (2026-12-04): once she is coming round her feet push again (rolling,
+                # getting up need the heels to hold), ramped back over restore.ramp s
+                w_ *= 1.0 - min(1.0, max(0.0, (t - ctl.events[rs_.get('after', 'waking')] - float(rs_.get('t', 0.0)))
+                                         / max(float(rs_.get('ramp', 1.0)), 1e-6)))
+            if w_ <= 0.0 and slide_.get('active'):
+                # fully restored: every geom back to its own friction
+                for g_, f_ in slide_['own'].items():
+                    m.geom_friction[g_, 0] = f_
+                slide_['active'] = False
             if w_ > 0.0:
+                slide_['active'] = True
                 fs_ = slide_['f0'] + (slide_['friction'] - slide_['f0']) * w_
                 m.geom_friction[slide_['canvas'], 0] = fs_
                 for g_ in slide_['raise']:
@@ -345,7 +359,8 @@ def run(cfg, char_dir, out_dir=None, record=True):
     out['mass'] = np.array(spec['mass'])
     out['events'] = np.array(json.dumps(ctl.events))
     if getattr(ctl, 'wake_motor', None) is not None:
-        ctl.event_data['wake_motor'] = {'moves': ctl.wake_motor.log, 'twitches': len(ctl.wake_motor.pulses)}
+        ctl.event_data['wake_motor'] = {'moves': ctl.wake_motor.log, 'twitches': len(ctl.wake_motor.pulses),
+                                        'roll_assist_peak_nm': round(getattr(ctl.wake_motor, 'assist_peak', 0.0), 1)}
     out['event_data'] = np.array(json.dumps(ctl.event_data))
     out['strikes'] = np.array(json.dumps(strike_log))
     out['dt'] = np.array(dt)

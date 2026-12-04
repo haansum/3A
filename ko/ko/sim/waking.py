@@ -65,12 +65,17 @@ def _moves_library(side, rng, head_to=0.0):
     """the movement primitives (absolute anatomical targets for the joints they touch);
     head_to: neck twist (deg) the next head turn goes to"""
     o = 'R' if side == 'L' else 'L'
+    th_ = rng.uniform(20, 35)
+    sg = 1 if side == 'L' else -1          # twist toward her left
     return {
         'head_turn': ({'neck_twist': head_to, 'head_lat': np.sign(head_to) * rng.uniform(2, 6),
                        'neck_flex': rng.uniform(0, 6)}, ('neck',)),
         'head_lift': ({'neck_flex': rng.uniform(18, 28), 'head_flex': rng.uniform(4, 10),
                        'chest_flex': rng.uniform(2, 6)}, ('neck', 'trunk')),
-        'knee_draw': ({f'thigh_{side}_flex': rng.uniform(45, 70), f'shin_{side}_flex': rng.uniform(75, 105),
+        # knee draw (owner 2026-11-28 "why does the leg raise so high?"): a groggy heel drag, hip
+        # 20-35 deg with the knee ~2x the hip so the foot stays on the canvas (was 45-70 / 75-105,
+        # knee 0.47-0.52 m up, foot 0.14-0.25 m off the canvas)
+        'knee_draw': ({f'thigh_{side}_flex': th_, f'shin_{side}_flex': 2 * th_ + rng.uniform(0, 8),
                        f'thigh_{side}_abd': rng.uniform(2, 10), f'thigh_{side}_twist': rng.uniform(-5, 8),
                        f'foot_{side}_dorsi': rng.uniform(-5, 8)}, (f'leg_{side}',)),
         'leg_roll': ({f'thigh_{side}_twist': rng.uniform(20, 32), f'thigh_{side}_abd': rng.uniform(10, 18),
@@ -86,6 +91,23 @@ def _moves_library(side, rng, head_to=0.0):
         'arm_slide': ({f'upper_arm_{side}_abd': rng.uniform(-45, -30), f'upper_arm_{side}_flex': rng.uniform(-10, 5),
                        f'forearm_{side}_flex': rng.uniform(50, 75), f'hand_{side}_flex': rng.uniform(-20, 0)}, (f'arm_{side}',)),
         'fist': ({f'hand_{side}_flex': rng.uniform(35, 55), f'hand_{o}_flex': rng.uniform(5, 25)}, (f'arm_{side}',)),
+        # groggy attempts (owner 2026-12-04, concept A): rolling toward one side (the far knee and
+        # arm come across, trunk and head turn), propping on the near elbow, trying to sit up
+        'roll_side': ({'spine_twist': sg * 15, 'chest_twist': sg * rng.uniform(26, 30),
+                       'neck_twist': sg * rng.uniform(30, 45), 'neck_lat': sg * 8,
+                       f'thigh_{o}_flex': rng.uniform(55, 70), f'shin_{o}_flex': rng.uniform(85, 105),
+                       f'thigh_{o}_abd': rng.uniform(-30, -24), f'thigh_{o}_twist': rng.uniform(15, 30),
+                       f'upper_arm_{o}_flex': rng.uniform(80, 95), f'upper_arm_{o}_abd': rng.uniform(-62, -50),
+                       f'forearm_{o}_flex': rng.uniform(20, 40),
+                       f'upper_arm_{side}_abd': rng.uniform(-20, 0)}, ('trunk', f'leg_{o}', f'arm_{o}', 'neck', f'arm_{side}')),
+        'prop_elbow': ({f'upper_arm_{side}_flex': rng.uniform(-35, -20), f'upper_arm_{side}_abd': rng.uniform(-50, -35),
+                        f'forearm_{side}_flex': rng.uniform(80, 100), f'hand_{side}_flex': rng.uniform(-10, 10),
+                        'chest_lat': sg * rng.uniform(-12, -6), 'neck_flex': rng.uniform(10, 20),
+                        'neck_lat': sg * rng.uniform(-10, -4)}, ('trunk', f'arm_{side}', 'neck')),
+        'sit_attempt': ({'neck_flex': rng.uniform(25, 35), 'head_flex': rng.uniform(5, 12), 'chest_flex': rng.uniform(18, 26),
+                         'spine_flex': rng.uniform(15, 25), 'upper_arm_L_flex': rng.uniform(-35, -25),
+                         'upper_arm_R_flex': rng.uniform(-35, -25), 'forearm_L_flex': rng.uniform(70, 90),
+                         'forearm_R_flex': rng.uniform(70, 90)}, ('trunk', 'neck', 'arm_L', 'arm_R')),
     }
 
 
@@ -101,6 +123,7 @@ class WakeMotor:
         self.log = []
         self.q_rest = None
         self._ph = self._tb = None
+        self._side = {}
 
     # -- planning ---------------------------------------------------------------------------
     def _plan(self, t_w):
@@ -176,9 +199,10 @@ class WakeMotor:
             t += rng.gamma(2.0, fd['gap'] / 2.0)
         # 3./4. movements: head first, then legs, then arms/hands; asymmetric, with lapses
         mv = dict({'gap': 0.9, 'tone': 0.22, 'lapse_p': 0.35, 'until': 6.0,
-                   'tone_kind': {'neck': 0.22, 'trunk': 0.22, 'arm': 0.25, 'leg': 0.35},
+                   'tone_kind': {'neck': 0.22, 'trunk': 0.22, 'arm': 0.25, 'leg': 0.28},
                    # carrying the hand up to the face against gravity needs more (v3: stopped 0.35 m short)
-                   'tone_move': {'hand_to_face': 0.42, 'hand_to_chest': 0.32}}, **(c.get('moves') or {}))
+                   'tone_move': {'hand_to_face': 0.42, 'hand_to_chest': 0.32,
+                                 'roll_side': 0.75, 'prop_elbow': 0.5, 'sit_attempt': 0.55}}, **(c.get('moves') or {}))
         td = dict({'neck': 0.0, 'trunk': 0.3, 'arm': 0.9, 'leg': 0.5}, **(c.get('tone_delay') or {}))
         seq = c.get('sequence') or ['head_turn', 'knee_draw', 'head_lift', 'hand_to_face', 'leg_roll', 'head_turn',
                                      'hand_to_chest', 'knee_draw', 'arm_slide', 'fist', 'head_turn']
@@ -189,9 +213,20 @@ class WakeMotor:
         if 'neck_twist' in ctl.idx and ctl._q_now is not None:
             tw0 = float(np.degrees(ctl._q_now[ctl.idx['neck_twist']]) + ctl.off[ctl.idx['neck_twist']])
         hs = -np.sign(tw0) if abs(tw0) > 5 else rng.choice([-1, 1])
+        gr = c.get('groggy') or {}
+        if gr:
+            # second stage: groggy attempts, after the first sequence
+            seq = list(seq) + ['@groggy'] + list(gr.get('sequence', ['roll_side', 'prop_elbow', 'head_turn',
+                                                                      'sit_attempt', 'knee_draw', 'hand_to_face']))
+        stage_until = t_w + mv['until']
         for name in seq:
-            if t > t_w + mv['until']:
-                break
+            if name == '@groggy':
+                t = max(t, t_w + float(gr.get('after_s', 5.0)))
+                stage_until = t_w + float(gr.get('until', 12.0))
+                mv = dict(mv, gap=float(gr.get('gap', mv['gap'] * 1.6)))
+                continue
+            if t > stage_until:
+                continue
             head_to = 0.0
             if name == 'head_turn':
                 head_to = float(hs * rng.uniform(12, 28))
@@ -209,8 +244,15 @@ class WakeMotor:
             if name == 'head_lift':        # lifting the head is effortful: brief, usually drops back (v3 review)
                 hold, lapse = rng.uniform(0.2, 0.6), rng.random() < 0.65
             kick = name == 'knee_draw' and not lapse and rng.random() < mv.get('kick_p', 0.6)
+            if name in ('roll_side', 'prop_elbow', 'sit_attempt'):
+                # big efforts: held, and they mostly fail back part of the way; a roll needs
+                # momentum (the far knee and arm thrown across), so it is quicker
+                rise, hold = (rng.uniform(0.6, 0.85) if name == 'roll_side' else rng.uniform(1.2, 1.8)), rng.uniform(0.8, 2.0)
+                lapse = name == 'sit_attempt' and rng.random() < 0.5
             ret = rng.uniform(0.15, 0.3) if lapse else rng.uniform(0.35, 0.5) if kick else rng.uniform(0.7, 1.2) * slow
             ret_frac = 1.0 if (lapse or kick) else rng.uniform(0.35, 0.9)
+            if name == 'roll_side' and not lapse:
+                ret_frac = rng.uniform(0.2, 0.5)          # she stays partly on her side
             if kick:                       # the drawn-up leg pushes back out (a kick), tone kept (v5 review)
                 hold = rng.uniform(0.15, 0.5)
             pv = ctl.pose_vec(pose, base=np.zeros(len(ctl.jn)))
@@ -218,6 +260,7 @@ class WakeMotor:
             ridx = [REGIONS.index(r) for r in regs]
             tk = (mv.get('tone_move') or {}).get(name, (mv.get('tone_kind') or {}).get(kind, mv['tone']))
             self.moves.append((t0, rise, hold, ret, ret_frac, pv, mask, ridx, tk * rng.uniform(0.8, 1.2), name, lapse, False))
+            self._side[id(self.moves[-1])] = side
             self.log.append({'t0': round(t0, 2), 'move': name + (' + kick out' if kick else ''), 'side': side if 'head' not in name else '-',
                              'rise': round(rise, 2), 'hold': round(hold, 2), 'lapse': bool(lapse)})
             t = t0 + min(rng.gamma(3.0, mv['gap'] / 3.0), 1.6 * mv['gap'])    # no long dead gaps (v3 review)
@@ -292,6 +335,7 @@ class WakeMotor:
     def apply(self, d, t, events):
         if self.t_w is None:
             return
+        self._roll_assist(d, t)
         for t0, dur, tq in self.pulses:
             if t0 <= t < t0 + dur:
                 s = np.sin(np.pi * (t - t0) / dur)
@@ -312,3 +356,35 @@ class WakeMotor:
         self._ph += 2 * np.pi / period * (1 + (b['rate'] - 1) * k) * (t - self._tb)
         self._tb = t
         return np.radians(amp_deg) * (1 + (b['amp'] - 1) * k) * np.sin(self._ph)
+
+    def _roll_assist(self, d, t):
+        """capped external torque about her long axis while a roll_side move rises and holds
+        (2026-12-04, concept A). The body model's trunk twists only ~45 deg in all and has no
+        shoulder blades, so the far knee and arm swinging across could not roll her from her back
+        (probe: chest stayed face-up). This stands in for the push off the canvas a real roll
+        uses; tuned by eye, logged as event_data['roll_assist']."""
+        import mujoco
+        c = self.c.get('roll_assist', {'nm': 45.0})
+        if not c or not c.get('nm'):
+            return
+        ctl = self.ctl
+        m = ctl.m
+        for mv in self.moves:
+            t0, rise, hold, ret, ret_frac, pv, mask, ridx, tone, name, lapse, rel = mv
+            if name != 'roll_side' or not (t0 <= t < t0 + rise + hold):
+                continue
+            side = self._side.get(id(mv), 'L')
+            a = d.xpos[m.body('chest').id] - d.xpos[m.body('pelvis').id]
+            a /= max(np.linalg.norm(a), 1e-9)
+            l = d.xpos[m.body('upper_arm_L').id] - d.xpos[m.body('upper_arm_R').id]
+            l /= max(np.linalg.norm(l), 1e-9)
+            f = np.cross(l, a)                   # chest facing (left x head)
+            sgn = (1.0 if side == 'L' else -1.0) * np.sign(np.cross(a, f) @ l)
+            u = (t - t0) / max(rise + hold, 1e-6)
+            env = np.sin(np.pi * min(max(u, 0.0), 1.0))
+            # servo on chest facing: push while face-up, brake past her side so she lands on it, not prone
+            e = float(np.clip((f[2] - c.get('target_fz', 0.2)) / 0.4, -1.0, 1.0))
+            tq = sgn * float(c['nm']) * env * e * a
+            for b in ('pelvis', 'chest'):
+                mujoco.mj_applyFT(m, d, np.zeros(3), 0.5 * tq, d.xpos[m.body(b).id], m.body(b).id, d.qfrc_applied)
+            self.assist_peak = max(getattr(self, 'assist_peak', 0.0), float(abs(c['nm'] * env * e)))
