@@ -28,8 +28,10 @@ overrides:
         - {t: 0.0, rise: 0.04, hold: 3.2, fade: 2.2, regions: [leg_R], tone: 0.8, pose: extensor_legs}
         - {t: 0.0, rise: 0.04, hold: 4.4, fade: 3.0, regions: [leg_L], tone: 0.8, pose: extensor_legs}
         - {t: 0.0, rise: 0.05, hold: 5.0, fade: 1.5, regions: [trunk], tone: 0.6, pose: rigid_trunk}
+        # legs come together as they give, so she ends seated, not splayed
+        - {t: 4.6, rise: 1.6, hold: 8.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.2, pose: sit_slump_legs, replace: true, stagger: {leg_R: 0.3}, jitter: 0.04}
         # then, sitting, the trunk and head go over to her right, off the ropes
-        - {t: 6.5, rise: 1.2, hold: 6.0, fade: 1.0, regions: [trunk, neck], tone: 0.05, pose: topple_side_R, replace: true, jitter: 0.04}
+        - {t: 8.0, rise: 1.2, hold: 6.0, fade: 1.0, regions: [trunk, neck], tone: 0.05, pose: topple_side_R, replace: true, jitter: 0.04}
         - {t: 0.0, rise: 0.05, hold: 2.5, fade: 2.0, regions: [neck], tone: 0.35, pose: rigid_trunk}
         - {t: 0.08, rise: 0.20, hold: 3.0, fade: 2.5, regions: [arm_L, arm_R], tone: 0.5, pose: arms_forward_ragged, stagger: {arm_R: 0.15}, jitter: 0.06}
     tremor: {hz: 8.0, amp_deg: 1.2, onset: 1.0}

@@ -354,3 +354,7 @@ POSES['kneel_sag'] = {'thigh_L_flex': 35, 'shin_L_flex': 115, 'foot_L_dorsi': -2
 # toppling sideways off the ropes (concept D, 2026-12-04): trunk and head fall to her right
 POSES['topple_side_R'] = {'spine_lat': -22, 'chest_lat': -16, 'neck_lat': -18, 'spine_flex': 4, 'chest_flex': 6,
                           'neck_flex': 10}
+# sitting slumped against the ropes (concept D): thighs together, one knee bent, so the slide down
+# does not end in a wide V (d4 render 2026-12-05: feet slid ~1.2 m apart, crotch to camera)
+POSES['sit_slump_legs'] = {'thigh_L_flex': 22, 'thigh_L_abd': -4, 'shin_L_flex': 35, 'foot_L_dorsi': -15,
+                           'thigh_R_flex': 38, 'thigh_R_abd': -2, 'thigh_R_twist': 10, 'shin_R_flex': 70, 'foot_R_dorsi': -10}
