@@ -1,0 +1,59 @@
+# Gut punch, hook, hook (owner 2026-12-06, concept F): a body shot folds her and drops her guard; a
+# right hook (the opponent's right, landing on her left jaw) snaps her head and leaves her tonic
+# while still on her feet; a second hook escalates the posture and puts her down backward; her head
+# hitting the canvas sends the posture to its maximum, which then trembles and drains.
+# Only the strikes' effects are simulated (no opponent body). Every number is tuned by eye.
+character: izzy_leotard
+arena: ring
+archetype: stiff_back_hook
+seed: 1
+quality: draft
+shots: [live]
+render: {live_az: -80, live_dist: 3.6, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
+overrides:
+  sim: {duration: 10.0, perturb: 0.0}
+  arena: {rope_distance: 3.0, simulate_ropes: false}
+  motion:
+    assist_cap: 0.6      # x L (0.4 between the hooks): the stand-in balance that keeps her up, tonic, until hook 2
+    reference:
+      type: procedural
+      keys:
+        - {t: 0.0, pose: stance, advance: 0.0}
+        - {t: 0.48, pose: stance, advance: 0.0}
+        - {t: 0.68, pose: gut_fold, advance: 0.02}
+        - {t: 1.05, pose: gut_fold, advance: 0.02}
+        - {t: 1.6, pose: retreat, advance: -0.12}
+        - {t: 2.6, pose: retreat, advance: -0.12}
+        - {t: 3.2, pose: retreat, advance: -0.40}
+  # gut punch (no KO): into her belly, a little upward
+  strike: {name: gut_punch, t: 0.50, body: spine, impulse: 7.0, dir: [0.0, 1.0, 0.25], offset: [0.0, -0.06, 0.0], ko: false}
+  strikes:
+    # right hook to her left jaw: head snaps to her right, she goes tonic on her feet
+    - {name: hook_1, t: 1.05, body: head, impulse: 9.0, dir: [-1.0, 0.35, 0.08], offset: [0.06, -0.04, -0.04], ko: true}
+    # second hook while she stands tonic: escalates, drives her back and down
+    - {name: hook_2, t: 2.35, body: head, impulse: 13.0, dir: [-1.0, 0.6, 0.1], offset: [0.06, -0.04, -0.04], ko: false}
+  controller:
+    # she is out from hook 1 (no voluntary control: authority 0 below L 0.5), but L 0.4 keeps the capped
+    # root assist alive so the tonic posture holds her on her feet; hook 2 takes it away (f1-f3: with
+    # no assist she fell forward over the gut fold before hook 2 landed)
+    consciousness:
+      driver: scripted
+      keys: [[0, 1], [0.03, 0.4], [1.28, 0.4], [1.36, 0.0], [30, 0.0]]
+      curves: {default: [[0, 0], [0.5, 0], [1, 1]]}
+    ko:
+      tier: stiff
+      phases:
+        # tonic on her feet after hook 1: locked legs, rigid trunk, asymmetric arms (fencing, mid)
+        - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [leg_L, leg_R], tone: 0.75, pose: extensor_legs}
+        - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [trunk, neck], tone: 0.65, pose: rigid_trunk}
+        - {t: 0.05, rise: 0.20, hold: 2.6, fade: 0.5, regions: [arm_L, arm_R], tone: 0.55, pose: fencing_mid, stagger: {arm_R: 0.08}, jitter: 0.05}
+        # hook 2 escalates: arms further into fencing, legs and trunk harder
+        - {after: hook_2, t: 0.03, rise: 0.12, hold: 1.3, fade: 0.5, regions: [arm_L, arm_R], tone: 0.8, pose: fencing_max, replace: true, stagger: {arm_R: 0.06}, jitter: 0.05}
+        - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [leg_L, leg_R], tone: 0.9, pose: extensor_legs_hard, replace: true}
+        - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [trunk, neck], tone: 0.8, pose: rigid_trunk, replace: true}
+        # head meets the canvas: maximum posture, then it trembles and drains
+        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [arm_L, arm_R], tone: 1.0, pose: fencing_extreme, replace: true, jitter: 0.04}
+        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_hard, replace: true}
+        - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}   # curl_core_hard lifted her locked legs 0.5 m (jackknife, f5)
+    tremor: {hz: 9.0, amp_deg: 1.8, onset: 1.2}
+  outcome: {name: stiff_back_escalate, min_backward_m: 0.5, max_knee_flex_deg: 30}

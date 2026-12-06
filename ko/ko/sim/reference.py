@@ -361,3 +361,10 @@ POSES['sit_slump_legs'] = {'thigh_L_flex': 22, 'thigh_L_abd': -4, 'shin_L_flex':
 # lying on her right side after the topple (D): trunk and head turned a little face-up so she does
 # not roll on over onto her front (d30-d36: chest ~30 deg past side-lying with the stiff left arm)
 POSES['side_lie_open'] = {'spine_twist': -20, 'chest_twist': -15, 'neck_twist': -15, 'spine_lat': -10}
+# concept F (owner 2026-12-06): the gut punch folds her a little at the waist and her guard drops
+# (hands down to the belly, elbows open), weight still on her feet
+POSES['gut_fold'] = dict(POSES['stance'], **{
+    'spine_flex': 22, 'chest_flex': 12, 'neck_flex': 4,
+    'thigh_L_flex': 34, 'shin_L_flex': 40, 'thigh_R_flex': 0, 'shin_R_flex': 30,
+    'upper_arm_L_abd': -35, 'upper_arm_L_flex': 22, 'forearm_L_flex': 85,
+    'upper_arm_R_abd': -30, 'upper_arm_R_flex': 15, 'forearm_R_flex': 95})
