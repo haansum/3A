@@ -27,6 +27,7 @@ overrides:
     shift_s: 1.2
     release_soft: 0.4
     torso_delay: 0.0
+    jerks: quiet         # g6 (approved "c is good") ran with no jerks: run.py gated them behind sim.slide by mistake until 2026-12-06
   controller:
     ko:
       phases:

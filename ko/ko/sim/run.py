@@ -158,6 +158,7 @@ def run(cfg, char_dir, out_dir=None, record=True):
         d.qpos[2] -= lowest_foot_z(m, d) - 0.002
     mujoco.mj_forward(m, d)
     jerks = None
+    jerks_gate_ = (cfg.get('grapple') or {}).get('jerks_gate', 'grapple')
     if G is not None:
         G.bind(m)
         G.start(m, d)
@@ -232,6 +233,9 @@ def run(cfg, char_dir, out_dir=None, record=True):
                 ctl.trigger_ko(t, q_cmd)        # the hold is on: the choke driver takes over L
             G.step(d, t, ctl.events)
             ctl.cons.released = 'release' in ctl.events
+            if jerks is not None and not settle and jerks_gate_ != 'slide':
+                for j_ in jerks:
+                    j_.apply(d, t, ctl.events)
         if slide_ is not None and slide_['after'] in ctl.events:
             # heels slide (owner 2026-11-26: "the legs slide down and extend, limp"): from an
             # event on, the listed segments meet the canvas at a lower friction, ramped in.
@@ -259,7 +263,10 @@ def run(cfg, char_dir, out_dir=None, record=True):
                     m.geom_friction[g_, 0] = max(slide_['own'][g_], slide_['f0'])
                 for g_ in slide_['geoms']:
                     m.geom_friction[g_, 0] = min(slide_['own'][g_], fs_)
-            if jerks is not None and not settle:
+            if jerks is not None and not settle and jerks_gate_ == 'slide':
+                # legacy (3dd4689 .. 2026-12-06): this call sat inside the slide block by mistake, so
+                # jerks ran only once a slide had started. Takes approved under it pin
+                # grapple.jerks_gate: slide to keep their sim bit-identical.
                 for j_ in jerks:
                     j_.apply(d, t, ctl.events)
         if getattr(ctl, 'wake_motor', None) is not None:

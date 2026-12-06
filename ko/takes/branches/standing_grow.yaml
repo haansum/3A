@@ -55,6 +55,7 @@ sets:
     stagger: {leg_R: 0.25}
     jitter: 0.05
   grapple.wake_jerks: quiet
+  grapple.jerks_gate: slide   # A was grown and approved with jerks only once the slide started (run.py legacy gate)
   controller.ko.wake_motor:
     not_before: 28.0
     groggy: {after_s: 5.0, until: 11.5}
