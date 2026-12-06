@@ -4,12 +4,14 @@
 # hitting the canvas sends the posture to its maximum, which then trembles and drains.
 # Only the strikes' effects are simulated (no opponent body). Every number is tuned by eye.
 character: izzy_leotard
+# camera: near her left side (az -25): the front 3/4 (az -80) foreshortened the outstretched arms into a
+# bar across her chest (f17 2026-12-06)
 arena: ring
 archetype: stiff_back_hook
 seed: 1
 quality: draft
 shots: [live]
-render: {live_az: -80, live_dist: 3.6, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
+render: {live_az: -25, live_dist: 3.4, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
 overrides:
   sim: {duration: 10.0, perturb: 0.0}
   arena: {rope_distance: 3.0, simulate_ropes: false}
