@@ -358,3 +358,6 @@ POSES['topple_side_R'] = {'spine_lat': -22, 'chest_lat': -16, 'neck_lat': -18, '
 # does not end in a wide V (d4 render 2026-12-05: feet slid ~1.2 m apart, crotch to camera)
 POSES['sit_slump_legs'] = {'thigh_L_flex': 22, 'thigh_L_abd': -4, 'shin_L_flex': 35, 'foot_L_dorsi': -15,
                            'thigh_R_flex': 38, 'thigh_R_abd': -2, 'thigh_R_twist': 10, 'shin_R_flex': 70, 'foot_R_dorsi': -10}
+# lying on her right side after the topple (D): trunk and head turned a little face-up so she does
+# not roll on over onto her front (d30-d36: chest ~30 deg past side-lying with the stiff left arm)
+POSES['side_lie_open'] = {'spine_twist': -20, 'chest_twist': -15, 'neck_twist': -15, 'spine_lat': -10}

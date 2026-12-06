@@ -33,5 +33,12 @@ overrides:
         # then, sitting, the trunk and head go over to her right, off the ropes
         - {t: 8.0, rise: 1.2, hold: 6.0, fade: 1.0, regions: [trunk, neck], tone: 0.05, pose: topple_side_R, replace: true, jitter: 0.04}
         - {t: 0.0, rise: 0.05, hold: 2.5, fade: 2.0, regions: [neck], tone: 0.35, pose: rigid_trunk}
-        - {t: 0.08, rise: 0.20, hold: 3.0, fade: 2.5, regions: [arm_L, arm_R], tone: 0.5, pose: arms_forward_ragged, stagger: {arm_R: 0.15}, jitter: 0.06}
+        # asymmetric arms after the hit (owner 2026-12-06, d37): the left arm goes stiff and straight
+        # forward, the right bends in to her chest, softer and let go sooner; both down by ~5 s.
+        # (The mirror - right arm stiff - left that hand resting on her raised knee, propping her up
+        # so she never toppled, d16-d29.)
+        - {t: 0.08, rise: 0.18, hold: 1.6, fade: 1.4, regions: [arm_L], tone: 0.6, pose: fencing_L, jitter: 0.05}
+        - {t: 0.16, rise: 0.40, hold: 0.8, fade: 1.0, regions: [arm_R], tone: 0.38, pose: fencing_L, jitter: 0.08}
+        # once her head is down, trunk and head turn a little face-up so she stays on her side
+        - {after: head_impact, t: 0.1, rise: 0.8, hold: 10.0, fade: 1.0, regions: [trunk, neck], tone: 0.15, pose: side_lie_open, replace: true, jitter: 0.03}
     tremor: {hz: 8.0, amp_deg: 1.2, onset: 1.0}
