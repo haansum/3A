@@ -70,5 +70,7 @@ overrides:
   # fists (owner 2026-12-06 c): closed in her guard, still mostly closed once she is out, tight with the
   # tonic posture from hook 1 on (bake layer: finger curl)
   bake:
+    # eyes rolled up so ~30% of the pupil shows (owner rule; the archetype's 30 deg hid it, fH face stills)
+    gaze: {up_deg: 20}
     fists: {stance: 1.0, relaxed: 0.85, release: 0.3, tonic: {after: hook_1, t: 0.0, tau: 0.2, hold: 7.0, fade: 2.0, peak: 1.0}}
   outcome: {name: stiff_back_escalate, min_backward_m: 0.5, max_knee_flex_deg: 30}
