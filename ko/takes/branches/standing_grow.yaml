@@ -72,5 +72,6 @@ picks:
 - {window: 5, option: 3, t0: 14.0, t1: 18.0, label: more involuntary movement, camera_label: front-left 3/4, clip: /home/user/3A/ko/build/grow/standing_grow/win5/opt3/win5_opt3_clean.mp4}
 - {window: 6, option: 1, t0: 18.0, t1: 22.0, label: the opponent holds her 2 s longer, camera_label: front-left 3/4, clip: /home/user/3A/ko/build/grow/standing_grow/win6/opt1/win6_opt1_clean.mp4}
 - {window: 7, option: 2, t0: 22.0, t1: 28.0, label: legs go out as she falls, camera_label: front-left 3/4, clip: /home/user/3A/ko/build/grow/standing_grow/win7/opt2/win7_opt2_clean.mp4}
-- {window: 8, option: 0, t0: 28.0, t1: 42.0, label: 'comes round, rolls to her side, props up (wake model)', camera_label: 'high front-right,
-    closer', clip: /home/user/3A/ko/build/grow/standing_grow/win8/opt0/win8_opt0_clean.mp4}
+- {window: 8, option: 0, t0: 28.0, t1: 39.0, label: 'comes round, rolls to her side, props up (wake model)', camera_label: 'high front-right,
+    closer', clip: /home/user/3A/ko/build/grow/standing_grow/win8/opt0/win8_opt0_clean_cut39.mp4, note: 'cut at 39 s (owner 2026-12-06: the sit-up
+    read as a glitch: head rose 0.29->0.52 m in 1 s with chest and pelvis planted and no arm push; unsupported curl). 39-42 s kept in win8_opt0_clean.mp4'}
