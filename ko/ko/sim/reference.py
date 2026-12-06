@@ -412,3 +412,9 @@ POSES['guard_outstretched_asym'] = {'upper_arm_L_abd': -36, 'upper_arm_L_flex': 
                                     'upper_arm_L_twist': 10,
                                     'upper_arm_R_abd': -30, 'upper_arm_R_flex': 64, 'forearm_R_flex': 40, 'hand_R_flex': 45,
                                     'upper_arm_R_twist': 18}
+# scissoring (owner 2026-12-06 d: "legs scissor"): the tonic legs pull together and cross - hips
+# adducted and turned in, knees pressed, toes pointed; one leg a little higher than the other
+# (f25: lifting one leg over the other to cross the ankles raised that foot to 0.5 m; with the
+# thighs meeting first, knees ~0.10 m apart is as close as they get)
+POSES['extensor_legs_scissor'] = {'thigh_L_flex': -8, 'shin_L_flex': 5, 'foot_L_dorsi': -45, 'thigh_L_abd': -26, 'thigh_L_twist': -16,
+                                  'thigh_R_flex': -4, 'shin_R_flex': 9, 'foot_R_dorsi': -42, 'thigh_R_abd': -22, 'thigh_R_twist': -12}
