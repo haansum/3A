@@ -82,3 +82,47 @@ class Jerks:
                     s *= timed(self.gain_changes, t, 1.0)
                 for k, v in tq.items():
                     d.qfrc_applied[k] += v * s
+
+
+class LegEcho:
+    """Small leg kick-outs that follow her arm movements (owner 2026-12-06, C: "her legs kick out
+    slightly when her arms move").
+
+    From `after` on, when the summed arm joint speed passes `thr` rad/s (and `refractory` s have
+    passed since the last one, drawn from a range so the kicks do not keep a beat), one leg gets a short half-sine pulse `lag` s later: knee toward
+    straight, hip a little into flexion. Pulse sizes are fractions of the joints' torque limits.
+    All numbers are tuned by eye.
+
+        grapple.leg_echo: {after: out, until: null, thr: 3.0, amp: 0.15, refractory: [0.7, 1.6], lag: [0.04, 0.12]}
+    """
+
+    def __init__(self, cfg, ctl, rng):
+        from .control import REGIONS
+        self.c = dict({'after': 'out', 'until': None, 'thr': 3.0, 'amp': 0.15, 'refractory': [0.7, 1.6],
+                       'lag': [0.04, 0.12]}, **cfg)
+        self.ctl, self.rng = ctl, rng
+        arms = [REGIONS.index(r) for r in ('arm_L', 'arm_R')]
+        self.arm_d = np.array([int(ctl.dadr[j]) for j in range(len(ctl.jn)) if ctl.reg[j] in arms])
+        self.next_ok = -1e9
+        self.pulses = []            # [(t0, dur, {dof: torque})]
+        self.log = []
+
+    def apply(self, d, t, events):
+        c = self.c
+        on = c['after'] in events and not (c['until'] and c['until'] in events)
+        if on and t >= self.next_ok and np.abs(d.qvel[self.arm_d]).sum() > c['thr']:
+            r = c['refractory']
+            self.next_ok = t + (self.rng.uniform(*r) if isinstance(r, (list, tuple)) else float(r))
+            side = 'L' if self.rng.uniform() < 0.5 else 'R'
+            tq = {}
+            for jn_, sgn, k in ((f'shin_{side}_flex', -1, 1.0), (f'thigh_{side}_flex', 1, 0.5)):
+                if jn_ in self.ctl.jn:
+                    j = self.ctl.jn.index(jn_)
+                    tq[int(self.ctl.dadr[j])] = sgn * k * c['amp'] * self.ctl.tmax[j] * self.rng.uniform(0.6, 1.0)
+            self.pulses.append((t + self.rng.uniform(*c['lag']), self.rng.uniform(0.08, 0.15), tq))
+            self.log.append(round(float(t), 3))
+        for t0, dur, tq in self.pulses:
+            if t0 <= t < t0 + dur:
+                s = np.sin(np.pi * (t - t0) / dur)
+                for k, v in tq.items():
+                    d.qfrc_applied[k] += v * s

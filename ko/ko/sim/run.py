@@ -170,6 +170,12 @@ def run(cfg, char_dir, out_dir=None, record=True):
                 jerks.append(Jerks(cfg['grapple']['wake_jerks'], ctl, np.random.default_rng(sim.get('seed', 0) + 11)))
             for j_ in jerks:
                 j_.gain_changes = cfg['grapple'].get('jerk_changes')
+        if cfg['grapple'].get('leg_echo'):
+            from .jerks import LegEcho
+            jerks = jerks or []
+            ctl.leg_echo = LegEcho(cfg['grapple']['leg_echo'], ctl, np.random.default_rng(sim.get('seed', 0) + 13))
+            jerks.append(ctl.leg_echo)
+        if jerks is not None:
             if (cfg['controller'].get('ko') or {}).get('wake_motor'):
                 # organic coming-round model (waking.py, owner 2026-11-27)
                 from .waking import WakeMotor
@@ -388,6 +394,8 @@ def run(cfg, char_dir, out_dir=None, record=True):
     out['events'] = np.array(json.dumps(ctl.events))
     if step_assist_ is not None:
         ctl.event_data['step_assist'] = {'peak_N': round(step_assist_.peak, 1), 'steps': len(step_assist_.plan)}
+    if getattr(ctl, 'leg_echo', None) is not None:
+        ctl.event_data['leg_echo'] = ctl.leg_echo.log       # times of the arm moves that kicked a leg
     if getattr(ctl, 'wake_motor', None) is not None:
         ctl.event_data['wake_motor'] = {'moves': ctl.wake_motor.log, 'twitches': len(ctl.wake_motor.pulses),
                                         'roll_assist_peak_nm': round(getattr(ctl.wake_motor, 'assist_peak', 0.0), 1)}
