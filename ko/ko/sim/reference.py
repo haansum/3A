@@ -400,3 +400,15 @@ POSES['guard_outstretched_max'] = {'upper_arm_L_abd': -32, 'upper_arm_L_flex': 9
                                    'upper_arm_L_twist': 32,
                                    'upper_arm_R_abd': -35, 'upper_arm_R_flex': 90, 'forearm_R_flex': 4, 'hand_R_flex': 70,
                                    'upper_arm_R_twist': 30}
+# F after hook 1 (owner 2026-12-06 c: "stands up too robotically after the first hit; slight
+# asymmetry"): she does not snap to attention - knees stay soft and uneven, the trunk keeps some of
+# the fold and leans toward her right (the hook's side), head tilted and turned the same way;
+# the left arm (hit side) is higher and straighter than the right
+POSES['stunned_legs'] = {'thigh_L_flex': 8, 'shin_L_flex': 12, 'foot_L_dorsi': 2, 'thigh_L_abd': 6,
+                         'thigh_R_flex': 3, 'shin_R_flex': 18, 'foot_R_dorsi': 6, 'thigh_R_abd': 8}
+POSES['stunned_trunk'] = {'spine_flex': 10, 'chest_flex': 6, 'spine_lat': -4, 'chest_lat': -3, 'chest_twist': -6}
+POSES['stunned_neck'] = {'neck_flex': 8, 'neck_lat': -14, 'neck_twist': -10}
+POSES['guard_outstretched_asym'] = {'upper_arm_L_abd': -36, 'upper_arm_L_flex': 88, 'forearm_L_flex': 10, 'hand_L_flex': 35,
+                                    'upper_arm_L_twist': 10,
+                                    'upper_arm_R_abd': -30, 'upper_arm_R_flex': 64, 'forearm_R_flex': 40, 'hand_R_flex': 45,
+                                    'upper_arm_R_twist': 18}

@@ -48,10 +48,14 @@ overrides:
     ko:
       tier: stiff
       phases:
-        # tonic on her feet after hook 1: locked legs, rigid trunk, both arms outstretched from her guard
-        - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [leg_L, leg_R], tone: 0.75, pose: extensor_legs}
-        - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [trunk, neck], tone: 0.65, pose: rigid_trunk}
-        - {t: 0.05, rise: 0.20, hold: 2.6, fade: 0.5, regions: [arm_L, arm_R], tone: 0.55, pose: guard_outstretched, stagger: {arm_R: 0.08}, jitter: 0.04}
+        # stunned on her feet after hook 1 (owner 2026-12-06 c: not robotic): each region comes in at its
+        # own pace, knees soft and uneven, trunk still a little folded and leaning to her right, head
+        # tilted toward the hook's side; arms outstretched from the guard, left higher and sooner
+        - {t: 0.0, rise: 0.40, hold: 2.6, fade: 0.5, regions: [leg_L, leg_R], tone: 0.8, pose: stunned_legs, stagger: {leg_R: 0.15}, jitter: 0.04}
+        - {t: 0.05, rise: 0.55, hold: 2.6, fade: 0.5, regions: [trunk], tone: 0.55, pose: stunned_trunk, jitter: 0.04}
+        - {t: 0.0, rise: 0.30, hold: 2.6, fade: 0.5, regions: [neck], tone: 0.35, pose: stunned_neck, jitter: 0.06}
+        - {t: 0.05, rise: 0.30, hold: 2.6, fade: 0.5, regions: [arm_L], tone: 0.55, pose: guard_outstretched_asym, jitter: 0.05}
+        - {t: 0.20, rise: 0.50, hold: 2.4, fade: 0.5, regions: [arm_R], tone: 0.45, pose: guard_outstretched_asym, jitter: 0.06}
         # hook 2 escalates: arms higher and straighter, legs and trunk harder
         - {after: hook_2, t: 0.03, rise: 0.12, hold: 1.3, fade: 0.5, regions: [arm_L, arm_R], tone: 0.8, pose: guard_outstretched_high, replace: true, stagger: {arm_R: 0.06}, jitter: 0.04}
         - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [leg_L, leg_R], tone: 0.9, pose: extensor_legs_hard, replace: true}
@@ -61,4 +65,8 @@ overrides:
         - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_hard, replace: true}
         - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}   # curl_core_hard lifted her locked legs 0.5 m (jackknife, f5)
     tremor: {hz: 9.0, amp_deg: 1.8, onset: 1.2}
+  # fists (owner 2026-12-06 c): closed in her guard, still mostly closed once she is out, tight with the
+  # tonic posture from hook 1 on (bake layer: finger curl)
+  bake:
+    fists: {stance: 1.0, relaxed: 0.85, release: 0.3, tonic: {after: hook_1, t: 0.0, tau: 0.2, hold: 7.0, fade: 2.0, peak: 1.0}}
   outcome: {name: stiff_back_escalate, min_backward_m: 0.5, max_knee_flex_deg: 30}
