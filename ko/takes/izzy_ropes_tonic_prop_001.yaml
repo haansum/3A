@@ -4,12 +4,14 @@
 # first - she slides and topples sideways off the ropes to the canvas. sim.yaw_deg 180 turns her so
 # her back is to the simulated rope side. Every number is tuned by eye.
 character: izzy_leotard
+# camera: from her right side (az 25). From the front (az 60) her slide down to sitting reads as legs
+# apart toward the lens (dD front render 2026-12-06), and the end shot faces her hips.
 arena: ring
 archetype: stiff_back_hook
 seed: 1
 quality: draft
 shots: [live]
-render: {live_az: 60, live_dist: 3.2, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
+render: {live_az: 25, live_dist: 3.0, live_z: 1.2, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
 overrides:
   # her feet slide away from the ropes as her legs fade, so she slides down to sit against the
   # bottom rope instead of buckling forward onto her knees (d1: folded face-down, hips up)
