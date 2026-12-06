@@ -361,10 +361,42 @@ POSES['sit_slump_legs'] = {'thigh_L_flex': 22, 'thigh_L_abd': -4, 'shin_L_flex':
 # lying on her right side after the topple (D): trunk and head turned a little face-up so she does
 # not roll on over onto her front (d30-d36: chest ~30 deg past side-lying with the stiff left arm)
 POSES['side_lie_open'] = {'spine_twist': -20, 'chest_twist': -15, 'neck_twist': -15, 'spine_lat': -10}
-# concept F (owner 2026-12-06): the gut punch folds her a little at the waist and her guard drops
-# (hands down to the belly, elbows open), weight still on her feet
+# concept F (owner 2026-12-06; flinch and guard 2026-12-06 b: "make the beginning flinch and guard
+# more convincing"). All eyeballed.
+# flinch: she sees the body shot coming: knees dip, shoulders round, chin down, elbows pull in,
+# fists tight to her face
+POSES['guard_tight'] = dict(POSES['stance'], **{
+    'thigh_L_flex': 34, 'shin_L_flex': 42, 'thigh_R_flex': -2, 'shin_R_flex': 30,
+    'spine_flex': 14, 'chest_flex': 12, 'neck_flex': 20,
+    'upper_arm_L_abd': -80, 'upper_arm_L_flex': 38, 'forearm_L_flex': 138, 'hand_L_flex': 20,
+    'upper_arm_R_abd': -82, 'upper_arm_R_flex': 30, 'forearm_R_flex': 140, 'hand_R_flex': 20})
+# the body shot lands: she folds at the waist, hips back, elbows clamp down over her belly
 POSES['gut_fold'] = dict(POSES['stance'], **{
-    'spine_flex': 22, 'chest_flex': 12, 'neck_flex': 4,
-    'thigh_L_flex': 34, 'shin_L_flex': 40, 'thigh_R_flex': 0, 'shin_R_flex': 30,
-    'upper_arm_L_abd': -35, 'upper_arm_L_flex': 22, 'forearm_L_flex': 85,
-    'upper_arm_R_abd': -30, 'upper_arm_R_flex': 15, 'forearm_R_flex': 95})
+    'thigh_L_flex': 42, 'shin_L_flex': 44, 'thigh_R_flex': 6, 'shin_R_flex': 34,
+    'spine_flex': 28, 'chest_flex': 16, 'neck_flex': 6,
+    'upper_arm_L_abd': -48, 'upper_arm_L_flex': 12, 'forearm_L_flex': 100,
+    'upper_arm_R_abd': -42, 'upper_arm_R_flex': 6, 'forearm_R_flex': 108})
+# she tries to bring the guard back up: hands only reach her chest when the hook lands
+POSES['guard_recover'] = dict(POSES['stance'], **{
+    'thigh_L_flex': 36, 'shin_L_flex': 40, 'thigh_R_flex': 0, 'shin_R_flex': 30,
+    'spine_flex': 18, 'chest_flex': 10, 'neck_flex': 8,
+    'upper_arm_L_abd': -62, 'upper_arm_L_flex': 32, 'forearm_L_flex': 118,
+    'upper_arm_R_abd': -58, 'upper_arm_R_flex': 24, 'forearm_R_flex': 122})
+# stunned in her guard (owner 2026-12-06 b: "both arms outstretched"): both arms push straight out in
+# front at shoulder height from the guard, a little uneven, wrists flexed. Measured (fprobe 2026-12-06):
+# with the arm ~80 deg forward the held abduction sits ~+46 deg above this target, and the hand gap
+# only goes 0.14 -> 0.25 m from +40 to -40; -36 keeps the hands ~a fist apart, not pressed together
+POSES['guard_outstretched'] = {'upper_arm_L_abd': -36, 'upper_arm_L_flex': 84, 'forearm_L_flex': 14, 'hand_L_flex': 35,
+                               'upper_arm_L_twist': 10,
+                               'upper_arm_R_abd': -40, 'upper_arm_R_flex': 78, 'forearm_R_flex': 22, 'hand_R_flex': 40,
+                               'upper_arm_R_twist': 14}
+# hook 2: the same, higher and straighter
+POSES['guard_outstretched_high'] = {'upper_arm_L_abd': -34, 'upper_arm_L_flex': 98, 'forearm_L_flex': 6, 'hand_L_flex': 55,
+                                    'upper_arm_L_twist': 20,
+                                    'upper_arm_R_abd': -37, 'upper_arm_R_flex': 92, 'forearm_R_flex': 10, 'hand_R_flex': 58,
+                                    'upper_arm_R_twist': 22}
+# head impact, maximum: both arms locked straight, wrists hard flexed
+POSES['guard_outstretched_max'] = {'upper_arm_L_abd': -32, 'upper_arm_L_flex': 96, 'forearm_L_flex': 0, 'hand_L_flex': 72,
+                                   'upper_arm_L_twist': 32,
+                                   'upper_arm_R_abd': -35, 'upper_arm_R_flex': 90, 'forearm_R_flex': 4, 'hand_R_flex': 70,
+                                   'upper_arm_R_twist': 30}

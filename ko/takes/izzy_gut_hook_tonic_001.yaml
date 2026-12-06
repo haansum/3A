@@ -19,9 +19,12 @@ overrides:
       type: procedural
       keys:
         - {t: 0.0, pose: stance, advance: 0.0}
-        - {t: 0.48, pose: stance, advance: 0.0}
-        - {t: 0.68, pose: gut_fold, advance: 0.02}
-        - {t: 1.05, pose: gut_fold, advance: 0.02}
+        - {t: 0.28, pose: stance, advance: 0.0}
+        - {t: 0.42, pose: guard_tight, advance: -0.01}     # flinch: she sees it coming
+        - {t: 0.50, pose: guard_tight, advance: -0.01}
+        - {t: 0.64, pose: gut_fold, advance: 0.0}          # body shot lands: fold, elbows clamp down
+        - {t: 0.80, pose: gut_fold, advance: 0.0}
+        - {t: 1.05, pose: guard_recover, advance: 0.0}     # hands coming back up when the hook lands
         - {t: 1.6, pose: retreat, advance: -0.12}
         - {t: 2.6, pose: retreat, advance: -0.12}
         - {t: 3.2, pose: retreat, advance: -0.40}
@@ -43,16 +46,16 @@ overrides:
     ko:
       tier: stiff
       phases:
-        # tonic on her feet after hook 1: locked legs, rigid trunk, asymmetric arms (fencing, mid)
+        # tonic on her feet after hook 1: locked legs, rigid trunk, both arms outstretched from her guard
         - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [leg_L, leg_R], tone: 0.75, pose: extensor_legs}
         - {t: 0.0, rise: 0.04, hold: 2.6, fade: 0.5, regions: [trunk, neck], tone: 0.65, pose: rigid_trunk}
-        - {t: 0.05, rise: 0.20, hold: 2.6, fade: 0.5, regions: [arm_L, arm_R], tone: 0.55, pose: fencing_mid, stagger: {arm_R: 0.08}, jitter: 0.05}
-        # hook 2 escalates: arms further into fencing, legs and trunk harder
-        - {after: hook_2, t: 0.03, rise: 0.12, hold: 1.3, fade: 0.5, regions: [arm_L, arm_R], tone: 0.8, pose: fencing_max, replace: true, stagger: {arm_R: 0.06}, jitter: 0.05}
+        - {t: 0.05, rise: 0.20, hold: 2.6, fade: 0.5, regions: [arm_L, arm_R], tone: 0.55, pose: guard_outstretched, stagger: {arm_R: 0.08}, jitter: 0.04}
+        # hook 2 escalates: arms higher and straighter, legs and trunk harder
+        - {after: hook_2, t: 0.03, rise: 0.12, hold: 1.3, fade: 0.5, regions: [arm_L, arm_R], tone: 0.8, pose: guard_outstretched_high, replace: true, stagger: {arm_R: 0.06}, jitter: 0.04}
         - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [leg_L, leg_R], tone: 0.9, pose: extensor_legs_hard, replace: true}
         - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [trunk, neck], tone: 0.8, pose: rigid_trunk, replace: true}
         # head meets the canvas: maximum posture, then it trembles and drains
-        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [arm_L, arm_R], tone: 1.0, pose: fencing_extreme, replace: true, jitter: 0.04}
+        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [arm_L, arm_R], tone: 1.0, pose: guard_outstretched_max, replace: true, jitter: 0.04}
         - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_hard, replace: true}
         - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}   # curl_core_hard lifted her locked legs 0.5 m (jackknife, f5)
     tremor: {hz: 9.0, amp_deg: 1.8, onset: 1.2}
