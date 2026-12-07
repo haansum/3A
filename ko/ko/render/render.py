@@ -413,6 +413,35 @@ def autoframe(loc, pts, fps, fill=0.75, aspect=16 / 9, lens_rng=(18.0, 120.0), s
     return aims, lenses
 
 
+def keep_out_lens(locs, aims, lens, pts, radius=0.15, margin=0.04, aspect=16 / 9, max_lens=200.0):
+    """Per-frame focal length (36 mm sensor) at least long enough that every point in `pts`
+    (n, k, 3), padded by `radius` m, falls outside the frame. Owner rule: no crotch or butt
+    framing; a shot whose path crosses the pelvis zooms in instead. Never zooms out."""
+    locs = np.broadcast_to(np.asarray(locs, float), np.asarray(aims).shape)
+    out = np.array(lens, float).copy()
+    for i in range(len(out)):
+        f_ = aims[i] - locs[i]
+        f_ = f_ / (np.linalg.norm(f_) + 1e-9)
+        r_ = np.cross(f_, [0.0, 0.0, 1.0])
+        r_ /= np.linalg.norm(r_) + 1e-9
+        u_ = np.cross(r_, f_)
+        for p_ in pts[i]:
+            v_ = p_ - locs[i]
+            dz = v_ @ f_
+            if dz <= 0:
+                continue
+            pad = radius / max(dz, 1e-3)
+            # inside the frame when |x| < half-width and |y| < half-height (tan units)
+            x_, y_ = abs(v_ @ r_) / dz - pad, abs(v_ @ u_) / dz - pad
+            if x_ <= 0 and y_ <= 0:
+                out[i] = max_lens
+                continue
+            # frame half-width in tan units = 18 / lens; outside once it is below either offset
+            need = 18.0 / max(x_, y_ * aspect, 1e-4) * (1.0 + margin)
+            out[i] = min(max_lens, max(out[i], need))
+    return out
+
+
 def make_cameras(lock, fr, root, coll, fps):
     """Shot template. Canonical coords: she starts at the origin facing -y, ropes at y = rope_y."""
     y0 = lock['arena']['rope_y']
@@ -486,8 +515,9 @@ def make_cameras(lock, fr, root, coll, fps):
         ob_live.data.keyframe_insert('lens', frame=f_i + 1)
     cam('tight', (2.3, mid[1] + 1.6, 1.0), 60, follow=track)
     # referee pan (house style): stands beside where she comes to rest, follows the fall, then
-    # pans over the body from the feet and ends on her face. Placed on the side her face is
-    # turned to, so the face is never hidden behind the body.
+    # pans from her chest up to her face (2026-12-07: it used to start at the feet and crossed the
+    # pelvis, against the owner rule on crotch framing; the feet have their own shot, ref_feet).
+    # Placed on the side her face is turned to, so the face is never hidden behind the body.
     n = len(pel)
     ev = dict(json.loads(str(fr['events']))) if 'events' in fr else {}
     hq = fr['head_quat'][-1] if 'head_quat' in fr else np.array([1.0, 0, 0, 0])
@@ -501,17 +531,37 @@ def make_cameras(lock, fr, root, coll, fps):
         nrm = -nrm
     feet = 0.5 * (fr['foot_L'][-1] + fr['foot_R'][-1]) if 'foot_L' in fr else rest - axis * 0.8
     body_mid = 0.5 * (feet + head[-1])
+    chest_pt = rest + 0.7 * (head[-1] - rest)              # upper chest, along pelvis -> head
     i_pan0 = int(min(n - 2, (ev.get('followup_1', ev.get('head_impact', 0.0)) + 0.9) * fps))
     i_pan1 = max(i_pan0 + 1, n - int(1.0 * fps))
     aim = track.copy()
     for i in range(i_pan0, n):
         u = min(1.0, (i - i_pan0) / max(1, i_pan1 - i_pan0))
         u = u * u * (3 - 2 * u)
-        pan = feet + (head[-1] + [0, 0, 0.03] - feet) * u
+        pan = chest_pt + (head[-1] + [0, 0, 0.03] - chest_pt) * u
         b_ = min(1.0, (i - i_pan0) / (0.5 * fps))          # ease from follow into the pan
         aim[i] = (1 - b_) * track[i] + b_ * pan
-    cam('ref_pan', tuple(body_mid + nrm * 1.75 + np.array([0, 0, 1.7 - body_mid[2]])), 50,
-        follow=smooth_path(aim, fps, 0.25))
+    rp_loc = body_mid + nrm * 1.75 + np.array([0, 0, 1.7 - body_mid[2]])
+    rp_aim = smooth_path(aim, fps, 0.25)
+    rp = cam('ref_pan', tuple(rp_loc), 50, follow=rp_aim)
+    # pelvis kept out of frame once the pan starts (before it, the shot follows the whole fall)
+    pv_ = np.repeat(pel[:, None], 1, 1)
+    rp_lens = np.full(n, 50.0)
+    rp_lens[i_pan0:] = keep_out_lens(rp_loc, rp_aim[i_pan0:], rp_lens[i_pan0:], pv_[i_pan0:], radius=0.18)
+    rp_lens = np.maximum.accumulate(rp_lens) if rp_lens.max() > 50.0 else rp_lens   # zoom in, never out
+    for f_i, L_ in enumerate(rp_lens):
+        rp.data.lens = float(L_)
+        rp.data.keyframe_insert('lens', frame=f_i + 1)
+    # referee's look at the feet (toes, ankles): from beside the shins, low, long lens, aimed
+    # at the ankles; the frame is held to the lower legs (pelvis kept out the same way)
+    if 'foot_L' in fr:
+        ank = smooth_path(0.5 * (np.asarray(fr['foot_L']) + np.asarray(fr['foot_R'])), fps, 0.4)
+        rf_loc = ank[-1] + nrm * 1.2 + np.array([0, 0, 0.75 - ank[-1][2]])
+        rf = cam('ref_feet', tuple(rf_loc), 85, follow=ank)
+        rf_lens = keep_out_lens(rf_loc, ank, np.full(n, 85.0), pv_, radius=0.18)
+        for f_i, L_ in enumerate(rf_lens):
+            rf.data.lens = float(L_)
+            rf.data.keyframe_insert('lens', frame=f_i + 1)
     cam('referee', (-1.6, y0 + 2.4, 1.6), 50, follow=track)
     cam('opponent', (0.5, y0 + 0.25, 1.5), 24, follow=track)
     orb = cam('orbit', (3.0, y0 + 0.4, 1.3), 85, follow=np.repeat(rest[None] + [0, 0, 0.2], len(pel), 0))
@@ -654,6 +704,47 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
                             k_ += 1
             print(f'[render] texture override: {nm_} -> {path_} ({k_} nodes)')
     converted = [m.name for m in bpy.data.materials if principled(m)]
+    # inside of the body (2026-12-07): a body MASK (anatomy hidden under the garment) leaves a
+    # hole; where a garment edge lifts off the skin (a leg opening with the hip flexed) the lens can
+    # look through the gap into the hole and see the body's inner faces as a brown band. Those
+    # inner faces of the skin materials around the hole shade as the shadow inside the garment.
+    # Only the skin materials bordering a hole: eye shells and other transparent layers rely on
+    # their back faces and are left alone. Nothing is shown that the mask hides.
+    ish_ = (lock['character'].get('inside_shade', [0.008, 0.008, 0.012]))
+    if ish_:
+        for ob_ in [o for o in bpy.data.objects if o.type == 'MESH']:
+            hid_ = set()
+            gi_ = {vg.name: vg.index for vg in ob_.vertex_groups}
+            for md_ in ob_.modifiers:
+                if md_.type == 'MASK' and md_.invert_vertex_group and md_.vertex_group in gi_:
+                    g_ = gi_[md_.vertex_group]
+                    hid_ |= {v.index for v in ob_.data.vertices if any(e.group == g_ and e.weight > 0 for e in v.groups)}
+            if not hid_:
+                continue
+            mids_ = {p.material_index for p in ob_.data.polygons
+                     if any(v in hid_ for v in p.vertices) and not all(v in hid_ for v in p.vertices)}
+            done_ = []
+            for mi_ in sorted(mids_):
+                m_ = ob_.material_slots[mi_].material if mi_ < len(ob_.material_slots) else None
+                if not m_ or not m_.use_nodes or m_.get('ko_inside_shade'):
+                    continue
+                nt_ = m_.node_tree
+                outn_ = next((nd for nd in nt_.nodes if nd.type == 'OUTPUT_MATERIAL' and nd.is_active_output), None)
+                if not outn_ or not outn_.inputs['Surface'].links:
+                    continue
+                src_ = outn_.inputs['Surface'].links[0].from_socket
+                geo_ = nt_.nodes.new('ShaderNodeNewGeometry')
+                dif_ = nt_.nodes.new('ShaderNodeBsdfDiffuse')
+                dif_.inputs['Color'].default_value = (*ish_[:3], 1.0)
+                mix_ = nt_.nodes.new('ShaderNodeMixShader')
+                nt_.links.new(geo_.outputs['Backfacing'], mix_.inputs['Fac'])
+                nt_.links.new(src_, mix_.inputs[1])
+                nt_.links.new(dif_.outputs['BSDF'], mix_.inputs[2])
+                nt_.links.new(mix_.outputs['Shader'], outn_.inputs['Surface'])
+                m_['ko_inside_shade'] = True
+                done_.append(m_.name)
+            if done_:
+                print(f'[render] inside shade on {ob_.name}: {done_}')
     # a character file brings its own scene baggage: none of it belongs in the locked look
     sc.render.use_compositing = False
     sc.render.use_sequencer = False
