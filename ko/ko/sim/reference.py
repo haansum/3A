@@ -395,10 +395,15 @@ POSES['guard_outstretched_high'] = {'upper_arm_L_abd': -34, 'upper_arm_L_flex': 
                                     'upper_arm_L_twist': 20,
                                     'upper_arm_R_abd': -37, 'upper_arm_R_flex': 92, 'forearm_R_flex': 10, 'hand_R_flex': 58,
                                     'upper_arm_R_twist': 22}
-# head impact, maximum: both arms locked straight, wrists hard flexed
-POSES['guard_outstretched_max'] = {'upper_arm_L_abd': -32, 'upper_arm_L_flex': 96, 'forearm_L_flex': 0, 'hand_L_flex': 72,
+# head impact, maximum: both arms locked straight, wrists hard flexed. Flex 82/76, not 96/90
+# (2026-12-07): lying supine at ~100 deg shoulder flex the two arms converge to an apex over her
+# face, the hand hulls met (wrists 7.5 cm apart) and the rendered fists, bulkier than the flat-hand
+# hulls, interpenetrated; the fade then dropped her left hand across her right forearm. At 82/76
+# (measured in the sim): arms still vertical, fists ~31 cm apart, the fade lowers them to her sides.
+# Abduction does not separate them at this flex: it turns into rotation about the arm's own axis.
+POSES['guard_outstretched_max'] = {'upper_arm_L_abd': -32, 'upper_arm_L_flex': 82, 'forearm_L_flex': 0, 'hand_L_flex': 72,
                                    'upper_arm_L_twist': 32,
-                                   'upper_arm_R_abd': -35, 'upper_arm_R_flex': 90, 'forearm_R_flex': 4, 'hand_R_flex': 70,
+                                   'upper_arm_R_abd': -35, 'upper_arm_R_flex': 76, 'forearm_R_flex': 4, 'hand_R_flex': 70,
                                    'upper_arm_R_twist': 30}
 # F after hook 1 (owner 2026-12-06 c: "stands up too robotically after the first hit; slight
 # asymmetry"): she does not snap to attention - knees stay soft and uneven, the trunk keeps some of
