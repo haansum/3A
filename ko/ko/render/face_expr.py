@@ -23,7 +23,8 @@ timeline may be a dict {keys: [entries], asym: ..., noise: ..., blinks: ...} ins
           side (1 - k) x; a real face never moves both halves the same
   noise   {amp: 0.08, hz: 0.6, seed: 0}: each active channel drifts by +-amp (smooth value noise,
           independent per channel and per side), so the face is never frozen between keys
-  gain    bone offsets x gain (the base mm are the choke's subtle values; ~2 reads at face range)
+  gain    bone offsets x gain (the base mm are the choke's subtle values; ~2 reads at face range);
+          not the lid droop, which is tuned with the gaze so ~30% of the pupil shows (owner rule)
   morphs  true: drive the crease morphs in MORPHS from the channels
   blinks  {until: event, gap: [2.0, 4.5], dur: 0.14, seed: 0}: irregular blinks (upper lids down
           `full` x droop, 3 = 9 mm) while she is conscious, none after `until` (eyes stay open once out)
@@ -190,7 +191,7 @@ def apply(sc, skel, root, timeline, events, fps, n):
                     if b not in delta:
                         continue
                     side = 'L' if b.endswith('.L') else ('R' if b.endswith('.R') else 'C')
-                    k = kval(ch, side, gain)
+                    k = kval(ch, side, 1.0 if ch == 'droop' else gain)   # lid droop is tuned against the gaze (~30% pupil): never gained
                     if abs(k) < 1e-6:
                         continue
                     sgn_in = -1.0 if b.endswith('.L') else (1.0 if b.endswith('.R') else 0.0)   # 'in' = toward midline

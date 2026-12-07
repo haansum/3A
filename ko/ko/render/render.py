@@ -549,6 +549,9 @@ def make_cameras(lock, fr, root, coll, fps):
     rp_lens = np.full(n, 50.0)
     rp_lens[i_pan0:] = keep_out_lens(rp_loc, rp_aim[i_pan0:], rp_lens[i_pan0:], pv_[i_pan0:], radius=0.18)
     rp_lens = np.maximum.accumulate(rp_lens) if rp_lens.max() > 50.0 else rp_lens   # zoom in, never out
+    # ease the zoom in over 0.8 s from the pan start: a one-frame jump read as a cut (fK, 2026-12-07)
+    w_ = np.clip((np.arange(n) - i_pan0) / max(1.0, 0.8 * fps), 0.0, 1.0)
+    rp_lens = 50.0 + (rp_lens - 50.0) * (w_ * w_ * (3 - 2 * w_))
     for f_i, L_ in enumerate(rp_lens):
         rp.data.lens = float(L_)
         rp.data.keyframe_insert('lens', frame=f_i + 1)
