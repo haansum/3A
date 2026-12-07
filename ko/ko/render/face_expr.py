@@ -23,6 +23,8 @@ timeline may be a dict {keys: [entries], asym: ..., noise: ..., blinks: ...} ins
           side (1 - k) x; a real face never moves both halves the same
   noise   {amp: 0.08, hz: 0.6, seed: 0}: each active channel drifts by +-amp (smooth value noise,
           independent per channel and per side), so the face is never frozen between keys
+  gain    bone offsets x gain (the base mm are the choke's subtle values; ~2 reads at face range)
+  morphs  true: drive the crease morphs in MORPHS from the channels
   blinks  {until: event, gap: [2.0, 4.5], dur: 0.14, seed: 0}: irregular blinks (upper lids down
           `full` x droop, 3 = 9 mm) while she is conscious, none after `until` (eyes stay open once out)
 """
@@ -48,6 +50,17 @@ CH = {
     'press': [(['lipUpperMiddle', 'lipUpperInner.L', 'lipUpperInner.R'], [('up', -1.0)]),
               (['lipLowerMiddle', 'lipLowerInner.L', 'lipLowerInner.R'], [('up', 1.0)])],
     'slack': [(['lipCorner.L', 'lipCorner.R'], [('up', -2.0)])],
+}
+
+# skin creases coupled to the channels (2026-12-07): bone offsets move features, these morphs fold
+# the skin the way a real face does. (name prefix, weight per unit channel, side or 'C'); a sided
+# morph follows that side's channel value, so the asymmetry shows in the creases too. By eye.
+MORPHS = {
+    'knit': [('PHMBrowCompression', 1.0, 'C'), ('eJCMFrown', 0.35, 'C')],
+    'squint': [('ePHMCheekCreaseL', 0.8, 'L'), ('ePHMCheekCreaseR', 0.8, 'R')],
+    'grimace': [('PHMNoseCompression', 0.5, 'C'), ('PHMCheeksDimpleCreaseL', 0.7, 'L'),
+                ('PHMCheeksDimpleCreaseR', 0.7, 'R')],
+    'slack': [('PHMUnderMouthSlack', 0.7, 'C')],
 }
 
 
@@ -113,6 +126,28 @@ def apply(sc, skel, root, timeline, events, fps, n):
     if blinks:
         pts.setdefault('droop', [(0.0, 0.0)])
     used = {ch: max(v for _, v in p) for ch, p in pts.items()}
+    gain = float(opts.get('gain', 1.0))
+    mkeys = []                                  # (key block, weight, channel, side)
+    if opts.get('morphs'):
+        import bpy
+        for ob in bpy.data.objects:
+            if ob.type != 'MESH' or not ob.data.shape_keys:
+                continue
+            kbs = ob.data.shape_keys.key_blocks
+            ad = ob.data.shape_keys.animation_data
+            for ch, lst in MORPHS.items():
+                if ch not in pts:
+                    continue
+                for pre, w, sd in lst:
+                    kb = next((k for k in kbs if k.name.startswith(pre)), None)
+                    if kb is None:
+                        continue
+                    if ad:                       # a driver would override the keys
+                        for drv in [d for d in ad.drivers if d.data_path == f'key_blocks["{kb.name}"].value']:
+                            ad.drivers.remove(drv)
+                    mkeys.append((kb, w, ch, sd))
+        if mkeys:
+            used['morphs'] = sorted({k.name for k, *_ in mkeys})
     if blinks:
         used['blinks'] = len(blinks)
     rest = {b.name: b.matrix_local.copy() for b in skel.data.bones}
@@ -133,21 +168,29 @@ def apply(sc, skel, root, timeline, events, fps, n):
             if t0_ <= t <= t0_ + d_:
                 u_ = (t - t0_) / d_
                 blink = max(blink, min(1.0, u_ / 0.35) if u_ < 0.35 else 1.0 - (u_ - 0.35) / 0.65)
+        def kval(ch, side, g=1.0):
+            k0 = vals[ch]
+            k = k0
+            if noise and k0 > 1e-3:
+                sd_ = zlib.crc32(f"{ch}{side}{int(noise.get('seed', 0))}".encode()) % 9973   # deterministic
+                k = max(0.0, k0 + float(noise.get('amp', 0.08)) * _vnoise(t, float(noise.get('hz', 0.6)), sd_))
+            k *= g
+            if asym and side != 'C':
+                k *= 1.0 + float(asym.get('k', 0.3)) * (1 if side == asym.get('near', 'L') else -1)
+            if ch == 'droop' and blink > 0:
+                k = k + (bl_full - k) * blink      # a blink closes both lids fully, from wherever they are
+            return k
+        for kb_, w_, ch, sd in mkeys:
+            kb_.value = min(1.0, max(0.0, w_ * kval(ch, sd))) if ch in vals else 0.0
+            kb_.keyframe_insert('value', frame=f)
         delta = {b: Vector() for b in bones}
-        for ch, k0 in vals.items():
+        for ch in vals:
             for grp, moves in CH[ch]:
                 for b in grp:
                     if b not in delta:
                         continue
                     side = 'L' if b.endswith('.L') else ('R' if b.endswith('.R') else 'C')
-                    k = k0
-                    if noise and k0 > 1e-3:
-                        sd_ = zlib.crc32(f"{ch}{side}{int(noise.get('seed', 0))}".encode()) % 9973   # deterministic
-                        k = max(0.0, k0 + float(noise.get('amp', 0.08)) * _vnoise(t, float(noise.get('hz', 0.6)), sd_))
-                    if ch == 'droop' and blink > 0:
-                        k = k + (bl_full - k) * blink      # a blink closes the lid from wherever it is
-                    if asym and side != 'C':
-                        k *= 1.0 + float(asym.get('k', 0.3)) * (1 if side == asym.get('near', 'L') else -1)
+                    k = kval(ch, side, gain)
                     if abs(k) < 1e-6:
                         continue
                     sgn_in = -1.0 if b.endswith('.L') else (1.0 if b.endswith('.R') else 0.0)   # 'in' = toward midline
