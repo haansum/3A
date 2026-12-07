@@ -13,8 +13,9 @@ quality: draft
 shots: [live]
 render: {live_az: -25, live_dist: 3.4, live_z: 1.3, fps: 12, frame_step: 1, res: [480, 270], samples: 8}
 overrides:
-  # shins and feet may pass each other (thighs still collide), so scissored legs are not held apart
-  sim: {duration: 10.0, perturb: 0.0, exclude_pairs: [[shin_L, shin_R], [foot_L, foot_R], [shin_L, foot_R], [shin_R, foot_L]]}
+  # thighs may compress into each other (owner 2026-11-16 precedent) so the left leg can cross over the
+  # right at the ankle; shins and feet collide, so the crossed ankles rest on each other
+  sim: {duration: 10.0, perturb: 0.0, exclude_pairs: [[thigh_L, thigh_R]]}
   arena: {rope_distance: 3.0, simulate_ropes: false}
   motion:
     assist_cap: 0.6      # x L (0.4 between the hooks): the stand-in balance that keeps her up, tonic, until hook 2
@@ -63,9 +64,11 @@ overrides:
         - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [trunk, neck], tone: 0.8, pose: rigid_trunk, replace: true}
         # head meets the canvas: maximum posture, then it trembles and drains
         - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [arm_L, arm_R], tone: 1.0, pose: guard_outstretched_max, replace: true, jitter: 0.04}
-        # legs scissor (owner 2026-12-06 d): thighs clamp together and turn in, knees pressed, toes pointed
+        # legs scissor (owner 2026-12-06 d, 2026-12-07): left leg lifts over the right, ankles cross, toes pointed
         - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor, replace: true}
         - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}   # curl_core_hard lifted her locked legs 0.5 m (jackknife, f5)
+        # ankles cross (owner 2026-12-07): the left leg lifts over the right, then settles on it
+        - {after: head_impact, t: 0.35, rise: 0.35, hold: 0.5, fade: 2.6, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor_rest, replace: true}
     tremor: {hz: 9.0, amp_deg: 1.8, onset: 1.2}
   # fists (owner 2026-12-06 c): closed in her guard, still mostly closed once she is out, tight with the
   # tonic posture from hook 1 on (bake layer: finger curl)

@@ -417,9 +417,16 @@ POSES['guard_outstretched_asym'] = {'upper_arm_L_abd': -36, 'upper_arm_L_flex': 
                                     'upper_arm_L_twist': 10,
                                     'upper_arm_R_abd': -30, 'upper_arm_R_flex': 64, 'forearm_R_flex': 40, 'hand_R_flex': 45,
                                     'upper_arm_R_twist': 18}
-# scissoring (owner 2026-12-06 d: "legs scissor"): the tonic legs pull together and cross - hips
-# adducted and turned in, knees pressed, toes pointed; one leg a little higher than the other
-# (f25: lifting one leg over the other to cross the ankles raised that foot to 0.5 m; with the
-# thighs meeting first, knees ~0.10 m apart is as close as they get)
-POSES['extensor_legs_scissor'] = {'thigh_L_flex': -8, 'shin_L_flex': 5, 'foot_L_dorsi': -45, 'thigh_L_abd': -26, 'thigh_L_twist': -16,
-                                  'thigh_R_flex': -4, 'shin_R_flex': 9, 'foot_R_dorsi': -42, 'thigh_R_abd': -22, 'thigh_R_twist': -12}
+# scissoring (owner 2026-12-06 d "legs scissor"; 2026-12-07 "ankles cross and legs scissor slightly:
+# an angle differential between the two, like a half open pair of scissors"). Her left leg lifts
+# over her right and crosses at the ankle, then settles onto it; the legs stay ~18 deg apart.
+# Measured in the sim (2026-12-07): with both legs at the same height the shins meet side by side
+# (axes 7.6 cm apart) and the ankles cannot cross; below ~14 deg of left hip flex the shin does not
+# clear, above it -30 deg of adduction swings the whole leg 0.4 m across. Left adduction is only -6
+# once it is over. Needs the thigh pair excluded in the take (inner thighs compress; the axes come
+# to <= 1.5 cm inside contact spacing); shin and foot contacts stay so the ankles rest on each other.
+POSES['extensor_legs_scissor'] = {'thigh_L_flex': 15, 'shin_L_flex': 8, 'foot_L_dorsi': -45, 'thigh_L_abd': -6, 'thigh_L_twist': 12, 'foot_L_inv': 12,
+                                  'thigh_R_flex': -6, 'shin_R_flex': 4, 'foot_R_dorsi': -42, 'thigh_R_abd': -16, 'thigh_R_twist': 10, 'foot_R_inv': 12}
+# 0.35 s later the crossed leg settles onto the right shin (ankles crossed +4..5 cm, ~18 deg between
+# the legs); the lift-over itself peaks at 0.48 m for ~0.7 s (critic foot_high, accepted: it is the cross)
+POSES['extensor_legs_scissor_rest'] = dict(POSES['extensor_legs_scissor'], thigh_L_flex=-4, thigh_L_abd=-8)
