@@ -831,7 +831,7 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
         from . import face_expr as FE_
         ev_fx = dict(json.loads(str(fr['events'])))
         used_ = FE_.apply(sc, bpy.data.objects['KO_skeleton'], root, fx_tl_, ev_fx, fps, n)
-        print('[render] face expression channels:', {k: round(v, 2) for k, v in used_.items()})
+        print('[render] face expression channels:', {k: (round(v, 2) if isinstance(v, (int, float)) else v) for k, v in used_.items()})
     shots = make_cameras(lock, fr, root, coll, fps)
     if 'face' in shots:
         rep_ = refine_face_cam(sc, shots['face'], root, fps, n)
