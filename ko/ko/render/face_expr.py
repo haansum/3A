@@ -16,8 +16,18 @@ bone's location on KO_skeleton (the bake leaves face bones unkeyed). Channels, e
 
 Timeline entries: {at: event, dt: s, <channel>: value}; values are smoothstep-interpolated
 between entries, per channel, from the entries that name it. Every amount is by eye.
+
+Organic layers (2026-12-07, owner: "more organic and realistic facial expressions"). The
+timeline may be a dict {keys: [entries], asym: ..., noise: ..., blinks: ...} instead of a list:
+  asym    {near: L|R, k: 0.3}: bones on her `near` side (the struck side) move (1 + k) x, the far
+          side (1 - k) x; a real face never moves both halves the same
+  noise   {amp: 0.08, hz: 0.6, seed: 0}: each active channel drifts by +-amp (smooth value noise,
+          independent per channel and per side), so the face is never frozen between keys
+  blinks  {until: event, gap: [2.0, 4.5], dur: 0.14, seed: 0}: irregular blinks (upper lids down
+          `full` x droop, 3 = 9 mm) while she is conscious, none after `until` (eyes stay open once out)
 """
 import math
+import zlib
 
 import numpy as np
 from mathutils import Vector
@@ -53,8 +63,37 @@ def _curve(pts, t):
     return pts[-1][1]
 
 
+def _vnoise(t, hz, seed):
+    """smooth value noise in [-1, 1]: cosine-interpolated random lattice values at `hz`"""
+    x = t * hz
+    i = int(math.floor(x))
+    u = x - i
+    r = lambda k: (((k * 73856093) ^ (seed * 19349663)) % 100003) / 50001.5 - 1.0   # noqa: E731
+    w = 0.5 - 0.5 * math.cos(math.pi * u)
+    return r(i) * (1 - w) + r(i + 1) * w
+
+
+def blink_times(cfg, events, T):
+    """-> [(t0, dur)] irregular blinks from cfg['first'] (+0..0.5 s) until cfg['until'] (or T)"""
+    if not cfg:
+        return []
+    end = events.get(cfg.get('until', ''), T)
+    rng = np.random.default_rng(int(cfg.get('seed', 0)))
+    g0, g1 = cfg.get('gap', [2.0, 4.5])
+    out, t = [], float(cfg.get('first', 0.15)) + rng.uniform(0, 0.5)
+    while t < end - 0.05:
+        out.append((t, float(cfg.get('dur', 0.14))))
+        t += rng.uniform(g0, g1)
+    return out
+
+
 def apply(sc, skel, root, timeline, events, fps, n):
     """key the channels on `skel` for frames 1..n. -> {channel: max value} actually used"""
+    opts = timeline if isinstance(timeline, dict) else {}
+    timeline = opts.get('keys', []) if isinstance(timeline, dict) else timeline
+    asym, noise = opts.get('asym'), opts.get('noise')
+    blinks = blink_times(opts.get('blinks'), events, n / fps)
+    bl_full = float((opts.get('blinks') or {}).get('full', 3.0))   # x 3 mm of upper-lid travel
     pts = {}
     for e in timeline:
         t0 = 0.0 if e.get('at', 'start') == 'start' else events.get(e['at'])
@@ -71,7 +110,11 @@ def apply(sc, skel, root, timeline, events, fps, n):
     if not bones or head_name is None:
         return {}
     k_scale = 1.0 / max(skel.matrix_world.to_scale()[0], 1e-9)   # armature units per metre
+    if blinks:
+        pts.setdefault('droop', [(0.0, 0.0)])
     used = {ch: max(v for _, v in p) for ch, p in pts.items()}
+    if blinks:
+        used['blinks'] = len(blinks)
     rest = {b.name: b.matrix_local.copy() for b in skel.data.bones}
     for f in range(1, n + 1):
         sc.frame_set(f)
@@ -85,13 +128,27 @@ def apply(sc, skel, root, timeline, events, fps, n):
         fwd = (fwd - fwd.dot(up) * up).normalized()
         left = up.cross(fwd).normalized()
         vals = {ch: _curve(p, t) for ch, p in pts.items()}
+        blink = 0.0
+        for t0_, d_ in blinks:                 # fast close, slower open
+            if t0_ <= t <= t0_ + d_:
+                u_ = (t - t0_) / d_
+                blink = max(blink, min(1.0, u_ / 0.35) if u_ < 0.35 else 1.0 - (u_ - 0.35) / 0.65)
         delta = {b: Vector() for b in bones}
-        for ch, k in vals.items():
-            if abs(k) < 1e-6:
-                continue
+        for ch, k0 in vals.items():
             for grp, moves in CH[ch]:
                 for b in grp:
                     if b not in delta:
+                        continue
+                    side = 'L' if b.endswith('.L') else ('R' if b.endswith('.R') else 'C')
+                    k = k0
+                    if noise and k0 > 1e-3:
+                        sd_ = zlib.crc32(f"{ch}{side}{int(noise.get('seed', 0))}".encode()) % 9973   # deterministic
+                        k = max(0.0, k0 + float(noise.get('amp', 0.08)) * _vnoise(t, float(noise.get('hz', 0.6)), sd_))
+                    if ch == 'droop' and blink > 0:
+                        k = k + (bl_full - k) * blink      # a blink closes the lid from wherever it is
+                    if asym and side != 'C':
+                        k *= 1.0 + float(asym.get('k', 0.3)) * (1 if side == asym.get('near', 'L') else -1)
+                    if abs(k) < 1e-6:
                         continue
                     sgn_in = -1.0 if b.endswith('.L') else (1.0 if b.endswith('.R') else 0.0)   # 'in' = toward midline
                     for ax, mm in moves:
