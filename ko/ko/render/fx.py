@@ -158,6 +158,54 @@ def make_mouthguard(coll, name='KO_mouthguard', rgb=(0.10, 0.35, 0.85)):
     return ob
 
 
+def seat_mouthguard(sc, coll, skel_name='KO_skeleton', body_name='Genesis 8 Female Mesh', frame=1,
+                    down_m=0.011, rgb=(0.02, 0.10, 0.55)):
+    """Worn guard (owner 2026-12-07, "a face close up with a mouthguard in"): seated on the upper
+    arch, its front ~1 mm proud of the most forward upper incisor and dropped ~11 mm over the
+    teeth, bone-parented to upperTeeth so it rides the head. Denser plastic than the flying
+    guard. Same seating as tools/mouth_sample.py (2026-11-15). Offsets by eye."""
+    import numpy as np
+    sk, body = bpy.data.objects.get(skel_name), bpy.data.objects.get(body_name)
+    if sk is None or body is None or 'upperTeeth' not in body.vertex_groups or 'upperTeeth' not in sk.pose.bones:
+        return None
+    sc.frame_set(frame)
+    dg = bpy.context.evaluated_depsgraph_get()
+    saved = [(md, md.show_viewport) for md in body.modifiers if md.type != 'ARMATURE']
+    for md, _ in saved:
+        md.show_viewport = False
+    dg.update()
+    me = body.evaluated_get(dg).to_mesh()
+    gi = body.vertex_groups['upperTeeth'].index
+    P = np.array([(body.matrix_world @ v.co)[:] for v in me.vertices
+                  if any(g.group == gi and g.weight > 0.6 for g in v.groups)])
+    body.evaluated_get(dg).to_mesh_clear()
+    for md, s_ in saved:
+        md.show_viewport = s_
+    dg.update()
+    hb = sk.pose.bones['head']
+    head_c, head_t = sk.matrix_world @ hb.head, sk.matrix_world @ hb.tail
+    up = (head_t - head_c).normalized()
+    tc = Vector(P.mean(0).tolist())
+    fwd = tc - head_c
+    fwd = (fwd - up * fwd.dot(up)).normalized()
+    inc = Vector(max(P.tolist(), key=lambda p: Vector(p).dot(fwd)))
+    g = make_mouthguard(coll, name='KO_guard_worn', rgb=rgb)
+    for n_ in g.data.materials[0].node_tree.nodes:
+        if n_.type == 'BSDF_PRINCIPLED':
+            for k_, v_ in (('Transmission Weight', 0.15), ('Roughness', 0.25), ('Coat Weight', 0.4)):
+                if k_ in n_.inputs:
+                    n_.inputs[k_].default_value = v_
+    g.rotation_mode = 'QUATERNION'
+    g.rotation_quaternion = fwd.to_track_quat('Y', 'Z')
+    g.location = inc - fwd * 0.036 - up * down_m
+    bpy.context.view_layer.update()
+    mw = g.matrix_world.copy()
+    g.parent, g.parent_type, g.parent_bone = sk, 'BONE', 'upperTeeth'
+    bpy.context.view_layer.update()
+    g.matrix_world = mw
+    return g
+
+
 def eject_mouthguard(sc, coll, t0, v0, fps, frames, seed=0, spin=(14.0, 6.0, 9.0)):
     """Mouthguard leaves the mouth at t0 (s) with velocity v0 (world, m/s) and tumbles."""
     ob = make_mouthguard(coll)
