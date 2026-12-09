@@ -57,6 +57,23 @@ FIST_DEG = {'01': 78.0, '02': 95.0, '03': 62.0}          # per finger segment, f
 THUMB_DEG = {'01': 22.0, '02': 30.0, '03': 38.0}
 
 
+def layer_env(cfg_, events, tt):
+    """bake-layer weight 0..1: linear rise from the event; with `fade` set, held for `hold` s
+    after the rise ends and then drained linearly over `fade` s (the sim controller's own fade
+    shape, so a layer can release in step with the tonic phase that drives it)"""
+    t0 = events.get(cfg_.get('after', 'ko'))
+    if t0 is None or tt < t0:
+        return 0.0
+    a, rise = tt - t0, max(cfg_.get('rise', 0.2), 1e-3)
+    w = min(1.0, a / rise)
+    fade = cfg_.get('fade')
+    if fade:
+        end = rise + cfg_.get('hold', 0.0)
+        if a > end:
+            w *= max(0.0, 1.0 - (a - end) / max(fade, 1e-3))
+    return w
+
+
 def fist_weight(fc, events, tt):
     """0 = open (rest), 1 = closed fist. Windows (owner 2026-11-14): closed through the stance
     until the KO, then loosening to a relaxed curl; closing again with the tonic build after
@@ -189,10 +206,7 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
         return (N.inverted() @ Matrix.Rotation(angle, 3, ax) @ N).to_quaternion()
 
     def ramp(cfg_, tt):
-        t0 = events.get(cfg_.get('after', 'ko'))
-        if t0 is None or tt < t0:
-            return 0.0
-        return min(1.0, (tt - t0) / max(cfg_.get('rise', 0.2), 1e-3))
+        return layer_env(cfg_, events, tt)
 
     extra = {}                                        # bone -> f(t) -> local quaternion
     layers_used = []

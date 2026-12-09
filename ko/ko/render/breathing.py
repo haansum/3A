@@ -94,6 +94,7 @@ def apply(sc, skel, cfg, events, fps, n):
                         ad.drivers.remove(drv)
                 mk.append((kb, key))
     for kb, key in mk:
+        kb.slider_max = max(kb.slider_max, 2.0)     # deep heaves pass 1.0; Blender clamps at slider_max
         kb.value = 0.0
         kb.keyframe_insert('value', frame=1)
     # face: bones and their head-frame moves (mm), scaled by inhale or exhale flow
