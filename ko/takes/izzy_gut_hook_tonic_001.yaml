@@ -91,11 +91,12 @@ overrides:
       period: 3.4
       jitter: 0.2
       seed: 5
-      # heavier (owner 2026-12-09): depths ~1.6x, face cues ~1.5x; by eye
+      # heavier (owner 2026-12-09): depths ~1.6x; snore face cues exaggerated (owner 2026-12-09:
+      # "exaggerate a bit"; lip part 0.8 mm was ~1-2 px at the face-cam framing); by eye
       first: 1.4
       settle_s: 5.0
       heave: {rib: 0.75, belly: 0.95}
       snore: {rib: 0.45, belly: 0.65}
-      face: {jaw_deg: 4.5, nostril_mm: 1.1, part_mm: 1.3, puff_mm: 1.4, flutter_hz: 5.0, flutter_mm: 0.7}
+      face: {jaw_deg: 6.0, nostril_mm: 1.4, part_mm: 2.4, puff_mm: 2.0, flutter_hz: 5.0, flutter_mm: 1.2}
     fists: {stance: 1.0, relaxed: 0.85, release: 0.3, tonic: {after: hook_1, t: 0.0, tau: 0.2, hold: 7.0, fade: 2.0, peak: 1.0}}
   outcome: {name: stiff_back_escalate, min_backward_m: 0.5, max_knee_flex_deg: 30}
