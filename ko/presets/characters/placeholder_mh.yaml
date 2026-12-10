@@ -1,0 +1,48 @@
+# TEMPORARY stand-in for Izzy (owner 2026-12-10: her .blend and texture files were lost with the
+# old container; "find a temporary placeholder character model ... keep it as a separate preset so
+# the real Izzy files drop back in unchanged"). Izzy's presets are untouched; a take renders on
+# this one only through its own placeholder take file (takes/placeholder/).
+# Source: tools/prep_placeholder.py. Body, rig and assets by MPFB 2.0.18 (MakeHuman plugin for
+# Blender; code GPL-3, generated base mesh/targets/weights CC0) and the MakeHuman system asset
+# pack (CC0). Local files only (assets_cache/placeholder/, gitignored).
+# The leotard is cut from the body's own surface (no CC0 leotard exists in the pack); navy, plain.
+name: placeholder_mh
+source:
+  file: assets_cache/placeholder/placeholder_mh.blend
+  sha256: null
+hull_hair: {mesh: PH Hair, max_dist: 0.0}   # skin-only head hull, as Izzy
+mass: 58.0            # kg, assumed (same as Izzy so the sim stays comparable; not measured)
+bone_map:             # MPFB 'default' rig (spine05 is the lowest spine bone, spine01 the highest)
+  pelvis: root
+  spine: spine04
+  chest: spine02
+  neck: neck01
+  head: head
+  upper_arm_L: upperarm01.L
+  forearm_L: lowerarm01.L
+  hand_L: wrist.L
+  upper_arm_R: upperarm01.R
+  forearm_R: lowerarm01.R
+  hand_R: wrist.R
+  thigh_L: upperleg01.L
+  shin_L: lowerleg01.L
+  foot_L: foot.L
+  thigh_R: upperleg01.R
+  shin_R: lowerleg01.R
+  foot_R: foot.R
+face:
+  teeth_mesh: PH Teeth       # carries the upperTeeth group (Genesis: the body mesh does)
+  impact:
+    meshes: [PH Body]
+    open_bones: {lowerJaw: 14}
+    open_axis: 0
+    dent_mm: 6.0
+    radius_m: 0.04
+outfit:
+  body: PH Body
+  bust_bone: breast.L
+  native_garments: [PH Leotard]
+  hide_collections: []
+  cover_groups: [KO_bust_apex, KO_crotch_outer]   # made by tools/prep_placeholder.py
+  min_coverage: 0.98
+toe_chains: true      # MakeHuman rig: one chain per toe; the toe-curl layer curls all five

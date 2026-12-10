@@ -1,0 +1,31 @@
+# Concept F on the TEMPORARY placeholder character (owner 2026-12-10), while Izzy's files are
+# missing. Everything but the character comes from the Izzy take; delete this file when her files
+# are back. The sim reruns on the placeholder body (different proportions), so poses, contacts and
+# timings are close to, not identical with, the Izzy take.
+base: takes/izzy_gut_hook_tonic_001.yaml
+character: placeholder_mh
+# The placeholder's knees buckle deeper right after hook 1 (outcome gate: 33.1 deg knee flex at
+# ko+0.3 s vs the 30 limit, 2026-12-10; raising the tone to 0.9 gave 32.2), so her stunned leg tone
+# rises in 0.25 s here (Izzy's take: 0.40). The phases list is copied whole from the Izzy take (lists
+# replace, they do not merge); only that one value differs. tests/test_take_base.py checks it.
+overrides:
+  controller:
+    ko:
+      phases:
+        - {t: 0.0, rise: 0.25, hold: 2.6, fade: 0.5, regions: [leg_L, leg_R], tone: 0.8, pose: stunned_legs, stagger: {leg_R: 0.15}, jitter: 0.04}
+        - {t: 0.05, rise: 0.55, hold: 2.6, fade: 0.5, regions: [trunk], tone: 0.55, pose: stunned_trunk, jitter: 0.04}
+        - {t: 0.0, rise: 0.30, hold: 2.6, fade: 0.5, regions: [neck], tone: 0.35, pose: stunned_neck, jitter: 0.06}
+        - {t: 0.05, rise: 0.30, hold: 2.6, fade: 0.5, regions: [arm_L], tone: 0.55, pose: guard_outstretched_asym, jitter: 0.05}
+        - {t: 0.20, rise: 0.50, hold: 2.4, fade: 0.5, regions: [arm_R], tone: 0.45, pose: guard_outstretched_asym, jitter: 0.06}
+        - {after: hook_2, t: 0.03, rise: 0.12, hold: 1.3, fade: 0.5, regions: [arm_L, arm_R], tone: 0.8, pose: guard_outstretched_high, replace: true, stagger: {arm_R: 0.06}, jitter: 0.04}
+        - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [leg_L, leg_R], tone: 0.9, pose: extensor_legs_hard, replace: true}
+        - {after: hook_2, t: 0.03, rise: 0.10, hold: 1.3, fade: 0.5, regions: [trunk, neck], tone: 0.8, pose: rigid_trunk, replace: true}
+        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [arm_L, arm_R], tone: 1.0, pose: guard_outstretched_max, replace: true, jitter: 0.04}
+        - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor, replace: true}
+        - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}
+        - {after: head_impact, t: 0.35, rise: 0.35, hold: 0.5, fade: 2.6, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor_rest, replace: true}
+  # hook 2 at 12.5 (Izzy's take: 13): with the faster leg rise her head swung 5.4 deg past its lateral
+  # limit (QA joint overshoot, limit 5; 2026-12-10). The strikes list is copied whole; only that differs.
+  strikes:
+    - {name: hook_1, t: 1.05, body: head, impulse: 9.0, dir: [-1.0, 0.35, 0.08], offset: [0.06, -0.04, -0.04], ko: true}
+    - {name: hook_2, t: 2.35, body: head, impulse: 12.5, dir: [-1.0, 0.6, 0.1], offset: [0.06, -0.04, -0.04], ko: false}

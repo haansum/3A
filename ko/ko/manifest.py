@@ -66,8 +66,18 @@ def character_key(char):
     return sha(ck)[:12]
 
 
+def load_take(take_path):
+    """a take file; `base: <take path relative to ROOT>` starts from another take and overrides it
+    (owner 2026-12-10: a placeholder character renders an existing take without copying it)"""
+    take = yaml.safe_load(open(take_path)) or {}
+    if take.get('base'):
+        parent = load_take(os.path.join(ROOT, take.pop('base')))
+        take = deep_merge(parent, take)
+    return take
+
+
 def resolve(take_path, quality=None):
-    take = yaml.safe_load(open(take_path))
+    take = load_take(take_path)
     char = _yaml('presets', 'characters', take['character'] + '.yaml')
     arena = _yaml('presets', 'arenas', take['arena'] + '.yaml')
     if take.get('beats'):            # compiled from an owner-approved beat sheet

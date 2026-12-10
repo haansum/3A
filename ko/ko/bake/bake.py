@@ -310,6 +310,11 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
             base = (skel.get('aux_bones') or {}).get(key)
             if base in pbs:
                 stack = [(arm.data.bones[base], 0)]
+                # rigs with one chain per toe (MakeHuman: toe1-1 .. toe5-1 under the foot) curl
+                # every toe, not just the big toe the importer picked (character toe_chains)
+                if lock['character'].get('toe_chains') and arm.data.bones[base].parent:
+                    stack = [(b_, 0) for b_ in arm.data.bones[base].parent.children
+                             if 'toe' in b_.name.lower()]
                 while stack:
                     b_, depth = stack.pop()
                     toes.append((b_.name, depth))

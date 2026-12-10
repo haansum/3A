@@ -844,7 +844,9 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
         print('[render] breathing:', rep_br)
     if R.get('mouthguard') == 'worn':
         from . import fx as FXg_
-        g_ = FXg_.seat_mouthguard(sc, coll)
+        # the mesh carrying the upperTeeth group: Genesis bodies carry it, others name it
+        tm_ = (lock['character'].get('face') or {}).get('teeth_mesh', 'Genesis 8 Female Mesh')
+        g_ = FXg_.seat_mouthguard(sc, coll, body_name=tm_)
         print('[render] mouthguard worn:', bool(g_))
     shots = make_cameras(lock, fr, root, coll, fps)
     if 'face' in shots:
