@@ -1009,7 +1009,7 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
         seg.append(vid)
     # face check (house rule: the face must be readable; ~30% of the pupil showing): one frame
     # straight down her line of sight, late in the hold
-    if 'head_quat' in fr:
+    if 'head_quat' in fr and R.get('face_check', True):
         fi = min(n - 1, int((ev_t.get('followup_1', ev_t.get('head_impact', t_ko)) + 1.2) * fps))
         w_, x_, y_, z_ = fr['head_quat'][fi]
         front = -np.array([2 * (x_ * y_ - z_ * w_), 1 - 2 * (x_ * x_ + z_ * z_), 2 * (y_ * z_ + x_ * w_)])
@@ -1024,6 +1024,8 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
         sc.frame_set(fi + 1)
         sc.render.filepath = os.path.join(out_dir, 'face_check.png')
         bpy.ops.render.render(write_still=True)
+    if stills and not R.get('still_sheet', True):      # tools/shot_render.py: frames only
+        return
     if stills:
         cols = len(keys_t)
         ins = sum([['-i', t_] for t_ in tiles], [])

@@ -32,6 +32,7 @@ bone_map:             # MPFB 'default' rig (spine05 is the lowest spine bone, sp
   foot_R: foot.R
 face:
   teeth_mesh: PH Teeth       # carries the upperTeeth group (Genesis: the body mesh does)
+  eye_side_sign: -1          # measured 2026-12-10: +15 deg about the eye bone's Z turned her gaze to her right
   impact:
     meshes: [PH Body]
     open_bones: {lowerJaw: 14}

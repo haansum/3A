@@ -1,0 +1,22 @@
+# Concept F draft face (render override, not in the take): RE-AUTHORED 2026-12-10. The original
+# exprB2 (2026-12-07: draft B = gain 2.6 + crease morphs, drained droop 0.3) was a scratch file lost
+# with the old container; the amounts below follow that description, the key timing is new. By eye.
+# Mouth closed (press, no grimace) at each contact (owner rule); hook 1 lands on her left jaw.
+gain: 2.6
+morphs: true
+asym: {near: L, k: 0.3}
+noise: {amp: 0.08, hz: 0.6, seed: 3}
+blinks: {until: hook_1, gap: [1.2, 2.6], dur: 0.14, seed: 2, first: 0.15}
+keys:
+  - {at: start, knit: 0.15, press: 0.1}
+  - {at: gut_punch, dt: -0.08, knit: 0.15, squint: 0.0, press: 0.1, grimace: 0.0}
+  - {at: gut_punch, dt: 0.0, press: 0.7, knit: 0.5}                 # contact: mouth shut
+  - {at: gut_punch, dt: 0.12, grimace: 0.6, squint: 0.6, knit: 0.7, press: 0.2}
+  - {at: hook_1, dt: -0.04, press: 0.7, grimace: 0.0, raise: 0.0, slack: 0.0, droop: 0.0}
+  - {at: hook_1, dt: 0.25, press: 0.1, knit: 0.2, squint: 0.1, slack: 0.5, raise: 0.25, droop: 0.15}
+  - {at: hook_2, dt: -0.03, press: 0.6, slack: 0.2}
+  - {at: hook_2, dt: 0.15, knit: 0.5, grimace: 0.3, press: 0.2, raise: 0.0}
+  - {at: head_impact, dt: -0.03, press: 0.6, grimace: 0.0}
+  - {at: head_impact, dt: 0.12, grimace: 0.45, knit: 0.6, squint: 0.4, press: 0.1}
+  - {at: head_impact, dt: 2.0, grimace: 0.1, knit: 0.25, squint: 0.1, slack: 0.5, droop: 0.2}
+  - {at: head_impact, dt: 4.5, grimace: 0.0, knit: 0.05, squint: 0.0, slack: 0.7, droop: 0.3}

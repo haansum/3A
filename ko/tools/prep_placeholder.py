@@ -69,6 +69,12 @@ FACE_NAMES = {
     'orbicularis03.L': 'eyelidUpper.L', 'orbicularis03.R': 'eyelidUpper.R',
     'orbicularis04.L': 'eyelidLower.L', 'orbicularis04.R': 'eyelidLower.R',
 }
+# fingers -> the Rigify/MHX names the fist layer curls (MakeHuman finger1 is the thumb)
+for _sd in 'LR':
+    for _k in (1, 2, 3):
+        FACE_NAMES[f'finger1-{_k}.{_sd}'] = f'thumb.0{_k}.{_sd}'
+        for _i, _f in ((2, 'index'), (3, 'middle'), (4, 'ring'), (5, 'pinky')):
+            FACE_NAMES[f'finger{_i}-{_k}.{_sd}'] = f'f_{_f}.0{_k}.{_sd}'
 TORSO = ['root', 'spine01', 'spine02', 'spine03', 'spine04', 'spine05', 'breast.L', 'breast.R',
          'pelvis.L', 'pelvis.R']
 
@@ -113,6 +119,18 @@ def rename_bones(arm, meshes):
             vg = ob.vertex_groups.get(old)
             if vg is not None:
                 vg.name = new
+
+
+def eye_roll(arm):
+    """MPFB's eye bones are rolled ~70 deg (local X points down), so the gaze layer's pitch came out
+    as yaw. Roll them so local X is her left-right axis, like the Genesis eye bones."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    for n in ('eye.L', 'eye.R'):
+        eb = arm.data.edit_bones.get(n)
+        if eb is not None:
+            eb.align_roll(Vector((0.0, 0.0, -1.0)))
+    bpy.ops.object.mode_set(mode='OBJECT')
 
 
 def add_upper_teeth(arm, teeth):
@@ -413,6 +431,7 @@ def main():
     drop_helpers(body)
     genesis_rest(arm, [o for o in bpy.data.objects if o.type == 'MESH'])
     rename_bones(arm, meshes)
+    eye_roll(arm)
     n_teeth = add_upper_teeth(arm, teeth)
     n_apex, n_crotch = cover_groups(body)
     lt = make_leotard(body, arm)

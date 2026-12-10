@@ -287,6 +287,7 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
             for eb_ in eye_bones:
                 def f(tt, eb_=eb_):
                     up_, side_ = tl_gaze(tt)          # degrees; +side = her left
+                    side_ *= float((lock['character'].get('face') or {}).get('eye_side_sign', 1.0))
                     return local_delta(eb_, (0, 0, 1), math.radians(side_)) @ \
                         local_delta(eb_, (1, 0, 0), -math.radians(up_))
                 extra[eb_] = f
@@ -296,6 +297,8 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
         layers_used.append({'gaze_keys': [k for _, k, _ in gaze_keys]})
     elif g and eye_bones:
         sgn = 1.0 if g.get('side', 'her_left') == 'her_left' else -1.0
+        # rigs whose eye-bone frame turns +side toward her right (MakeHuman placeholder) say so
+        sgn *= float((lock['character'].get('face') or {}).get('eye_side_sign', 1.0))
         up, side = math.radians(g['up_deg']), sgn * math.radians(g['side_deg'])
         for eb_ in eye_bones:
             def f(tt, eb_=eb_):
