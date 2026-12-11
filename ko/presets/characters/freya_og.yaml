@@ -1,0 +1,22 @@
+# Freya in her own shipped outfit (owner upload 2026-12-11; the calvin-klein outfit file of
+# the freya preset is not in this container). Bodysuit is native, already rigged; it faces
+# the same coverage gate. Heels removed (barefoot fighter). Local file only; the file carries
+# adult anatomy controls the pipeline does not use.
+name: freya_og
+source:
+  file: assets_cache/freya/Freya Danchro.blend
+  sha256: null
+mass: 50.0
+bone_map: {}
+face:
+  gaze_up: 0.52
+  gaze_side: 0.35
+  ko_keys: {mouth_sad: 0.5, mouth_A: 0.3}
+  # no teeth geometry (anime face, mouth interior faked): no worn mouthguard possible
+outfit:
+  body: Body
+  bust_bone: DEF-breast.L
+  native_garments: [Bodysuit]
+  hide_objects: [Heels]
+  cover_groups: [Nipple, Nipple.001, Vagina and Anus]
+  min_coverage: 0.98
