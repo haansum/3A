@@ -224,6 +224,15 @@ def smooth_path(p, fps, sec=0.6):
     return np.stack([np.convolve(pad[:, i], w, 'valid') for i in range(3)], 1)
 
 
+def eye_bones(names):
+    """(left, right) eye bone names in a rig, matched case-insensitively ('eye.L', 'Eye.L');
+    None when the rig has no pair."""
+    low = {n.lower(): n for n in names}
+    if 'eye.l' in low and 'eye.r' in low:
+        return low['eye.l'], low['eye.r']
+    return None
+
+
 def refine_face_cam(sc, cam_ob, root, fps, n, every=3, dist=0.82):
     """Occlusion-aware face shot: at sampled frames, try camera directions around where her
     face points and keep the clear view (ray-cast against the rendered meshes, to both eyes)
@@ -233,11 +242,14 @@ def refine_face_cam(sc, cam_ob, root, fps, n, every=3, dist=0.82):
     # the animated deform skeleton, never a static control rig that also carries eye bones
     # (2026-11-17: the Genesis control rig was picked, so the face camera aimed at where her head
     # was before the strike on every frame)
-    cands = [o for o in bpy.data.objects if o.type == 'ARMATURE' and 'eye.L' in o.pose.bones]
+    # (2026-12-11: Freya's deform rig names them Eye.L / Eye.R; the exact-case match picked her
+    # unused static metarig, so the camera aimed at standing head height on every frame)
+    cands = [o for o in bpy.data.objects if o.type == 'ARMATURE' and eye_bones(o.pose.bones.keys())]
     cands.sort(key=lambda o: (o.name != 'KO_skeleton', not (o.animation_data and o.animation_data.action)))
     arm = cands[0] if cands else None
     if arm is None or cam_ob is None:
         return None
+    eyeL, eyeR = eye_bones(arm.pose.bones.keys())
     hb = next((b for b in ('DEF-spine.006', 'head', 'DEF-head') if b in arm.pose.bones), None)
     Rw = root.matrix_world
     Ri = Rw.inverted()
@@ -246,8 +258,8 @@ def refine_face_cam(sc, cam_ob, root, fps, n, every=3, dist=0.82):
     for f in range(1, n + 1, every):
         sc.frame_set(f)
         dg = bpy.context.evaluated_depsgraph_get()
-        eL = arm.matrix_world @ arm.pose.bones['eye.L'].head
-        eR = arm.matrix_world @ arm.pose.bones['eye.R'].head
+        eL = arm.matrix_world @ arm.pose.bones[eyeL].head
+        eR = arm.matrix_world @ arm.pose.bones[eyeR].head
         eye = (eL + eR) / 2
         if hb:   # head rotation since rest; at rest she faces -Y with +Z up
             pb_ = arm.pose.bones[hb]
