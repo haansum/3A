@@ -179,6 +179,32 @@ def spring_chains(arm, pattern, min_len=0.02):
     return chains
 
 
+def ribbon_half_width(arm, names, poly, q=90):
+    """how far a hair chain's mesh spreads off its strand line at rest: the q-th percentile
+    distance from the vertices weighted (> 0.3) to its bones to the polyline `poly` (world).
+    Hair cards are wide ribbons; a keep-out that holds only the line lets the ribbon's edge in."""
+    pts = []
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers):
+            continue
+        gi = {o.vertex_groups[n].index for n in names if n in o.vertex_groups}
+        if not gi:
+            continue
+        W = o.matrix_world
+        pts += [(W @ v.co)[:] for v in o.data.vertices
+                if any(e.group in gi and e.weight > 0.3 for e in v.groups)]
+    if not pts:
+        return 0.0
+    P = np.array(pts)
+    poly = np.asarray(poly, float)
+    d = np.full(len(P), np.inf)
+    for a, b in zip(poly[:-1], poly[1:]):
+        ab = b - a
+        t = np.clip((P - a) @ ab / max(ab @ ab, 1e-12), 0, 1)
+        d = np.minimum(d, np.linalg.norm(P - (a + t[:, None] * ab), axis=1))
+    return float(np.percentile(d, q))
+
+
 def skin_colliders(arm, bones, Wa, head=None):
     """a sphere per body bone, inside the skin weighted to it: only exterior skin counts (these
     rigs carry mouth/eye-socket/anatomy interiors in the same groups), centre = its centroid in
@@ -551,13 +577,20 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
                    for bn, (_, r) in cols.items()}
             rch = {bn: r for bn, r in rch.items() if r > 0.02}
             hs_rep['per_chain_radii'][ch[0].name] = {bn: round(r, 3) for bn, r in rch.items()}
+            fch = face_
+            if face_ is not None:                # the ribbon's edge, not its centre line, stays out
+                h0 = np.array((Wa @ neutral[ch[0].name]).translation[:])
+                hw = ribbon_half_width(arm, [b.name for b in ch], np.vstack([h0, tl]))
+                hw = min(hw, float(fk.get('max_ribbon', 0.04)))
+                fch = (face_[0], face_[1] + hw, face_[2])
+                hs_rep.setdefault('ribbon_half_width', {})[ch[0].name] = round(hw, 3)
             out_, st_ = simulate_chain(np.array([np.array(m) for m in PW]), Ls,
                                        sg, HZ_IN,
                                        colliders=[(col_c[bn], r) for bn, r in rch.items()],
                                        floor_z=floor_z, freq=tuple(hs.get('freq_hz', (2.5, 1.0))),
                                        zeta=float(hs.get('damping', 0.35)),
                                        gravity=float(hs.get('gravity', 1.0)), radius=radius,
-                                       friction=float(hs.get('friction', 0.3)), face=face_)
+                                       friction=float(hs.get('friction', 0.3)), face=fch)
             for kk_ in st_:
                 hs_rep[kk_] += st_[kk_]
             for b in ch:
