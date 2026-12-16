@@ -405,6 +405,21 @@ POSES['guard_outstretched_max'] = {'upper_arm_L_abd': -32, 'upper_arm_L_flex': 8
                                    'upper_arm_L_twist': 32,
                                    'upper_arm_R_abd': -35, 'upper_arm_R_flex': 76, 'forearm_R_flex': 4, 'hand_R_flex': 70,
                                    'upper_arm_R_twist': 30}
+# Freya (owner 2026-12-16 "asymmetric arm angles. arms locked straight at climax, slightly
+# overextended. add shoulder roll"): the climax arms uneven - left higher and nearer the midline,
+# right lower and wider - elbows driven a few degrees past straight (joint stop -6), and the
+# upper arms rolled inward ~50 deg (the forward shoulder roll the owner kept on 2026-11-18,
+# 'arms_forward_straight_roll'). Values by eye; the 82/76 apex limit (fists meeting over her face
+# when supine) is respected by keeping the higher arm's partner low
+POSES['guard_outstretched_lock'] = {'upper_arm_L_abd': -26, 'upper_arm_L_flex': 88, 'forearm_L_flex': -6, 'hand_L_flex': 72,
+                                    'upper_arm_L_twist': 54,
+                                    'upper_arm_R_abd': -42, 'upper_arm_R_flex': 66, 'forearm_R_flex': -4, 'hand_R_flex': 62,
+                                    'upper_arm_R_twist': 44}
+# hook 2 on Freya: the same high reach, more uneven than guard_outstretched_high
+POSES['guard_outstretched_high_asym'] = {'upper_arm_L_abd': -30, 'upper_arm_L_flex': 100, 'forearm_L_flex': 4, 'hand_L_flex': 55,
+                                         'upper_arm_L_twist': 30,
+                                         'upper_arm_R_abd': -42, 'upper_arm_R_flex': 80, 'forearm_R_flex': 14, 'hand_R_flex': 50,
+                                         'upper_arm_R_twist': 26}
 # F after hook 1 (owner 2026-12-06 c: "stands up too robotically after the first hit; slight
 # asymmetry"): she does not snap to attention - knees stay soft and uneven, the trunk keeps some of
 # the fold and leans toward her right (the hook's side), head tilted and turned the same way;

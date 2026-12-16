@@ -74,7 +74,9 @@ def joint_table(stem, side, d, fwd, palm=None):
         return [('abd', s * fwd, -110, 80, 60, elev), ('flex', elbow, -45, 140, 60, 0),
                 ('twist', s * d, -80, 80, 30, 0)]
     if stem == 'forearm':
-        return [('flex', elbow, 0, 150, 50, 0)]
+        # -6: a little hyperextension, within normal range (owner 2026-12-16 "locked straight ...
+        # slightly overextended"); was a hard 0 stop
+        return [('flex', elbow, -6, 150, 50, 0)]
     if stem == 'hand':
         # anatomical wrist axes from the palm itself (measured: the elbow axis is the
         # deviation axis on a palm-down rest pose, so it must not be reused here).
