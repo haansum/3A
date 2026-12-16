@@ -14,6 +14,35 @@ face:
   gaze_up: 0.52
   gaze_side: 0.35
   ko_keys: {mouth_sad: 0.5, mouth_A: 0.3}
+  # Expression timeline (owner 2026-12-16: "I like B C D F and G ... incorporate all of them";
+  # options sheet: presets/face_expr/freya_options.yaml). Keyed by the bake on sim events; every
+  # entry is a full pose (keys it does not name go to 0). Mouth shut at each contact (owner rule),
+  # eyes open once she is out, gaze up + lids so ~30 % of the pupil shows. Values by eye.
+  #   C dazed, uneven lids, mouth slid to her left   standing, stunned after hook 1 (her left jaw)
+  #   B eyes rolling up, slack jaw                    hook 2 takes her out, falling
+  #   D jaw clamped on the guard, knit brows          tonic, from the head impact
+  #   F jaw dropped round, lids half down             tonic fades, fully limp
+  #   G loose lips, cheek puffing, lids low           settled, breathing
+  timeline:
+    - {at: start, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1}}
+    - {at: start, dt: 0.26, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1}}
+    - {at: start, dt: 0.31, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1, eye_close_L: 1.0, eye_close_R: 1.0}}   # blink
+    - {at: start, dt: 0.38, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1}}
+    - {at: gut_punch, dt: -0.06, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1}}
+    - {at: gut_punch, dt: 0.0, keys: {eyebrows_down: 0.3, eyebrows_anger: 0.15, mouth_clench: 0.4}}       # contact: shut
+    - {at: gut_punch, dt: 0.12, keys: {mouth_clench: 0.6, eyebrows_down: 0.4, eyebrows_anger: 0.3, eye_half_close_L: 0.35, eye_half_close_R: 0.35}}
+    - {at: hook_1, dt: -0.05, keys: {mouth_clench: 0.3, eyebrows_down: 0.3, eyebrows_anger: 0.2, eye_half_close_L: 0.15, eye_half_close_R: 0.15}}
+    - {at: hook_1, dt: 0.30, keys: &C {eye_r_look_up: 0.7, eye_l_look_up: 0.7, eye_half_close_L: 0.65, eye_half_close_R: 0.25, eyebrows_sad: 0.6, mouth_slide_L: 0.45, mouth_A: 0.3, mouth_sad: 0.4}}
+    - {at: hook_2, dt: -0.10, keys: *C}
+    - {at: hook_2, dt: -0.02, keys: {eye_r_look_up: 0.7, eye_l_look_up: 0.7, eye_half_close_L: 0.65, eye_half_close_R: 0.25, eyebrows_sad: 0.6, mouth_slide_L: 0.3, mouth_clench: 0.3}}   # contact: shut
+    - {at: hook_2, dt: 0.20, keys: &B {eye_r_look_up: 1.0, eye_l_look_up: 1.0, eye_half_close_L: 0.45, eye_half_close_R: 0.45, mouth_A: 0.45, mouth_sad: 0.3, eyebrows_up: 0.25}}
+    - {at: head_impact, dt: -0.10, keys: *B}
+    - {at: head_impact, dt: -0.02, keys: {eye_r_look_up: 1.0, eye_l_look_up: 1.0, eye_half_close_L: 0.45, eye_half_close_R: 0.45, eyebrows_up: 0.25, mouth_clench: 0.3}}   # contact: shut
+    - {at: head_impact, dt: 0.15, keys: &D {mouth_clench: 0.8, eyebrows_anger: 0.35, eyebrows_down: 0.3, eye_half_close_L: 0.3, eye_half_close_R: 0.3, eye_r_look_up: 0.8, eye_l_look_up: 0.8}}
+    - {at: head_impact, dt: 1.70, keys: *D}
+    - {at: head_impact, dt: 3.00, keys: &F {mouth_O: 0.45, mouth_A: 0.35, mouth_sad: 0.2, eyebrows_up: 0.15, eye_half_close_L: 0.55, eye_half_close_R: 0.55, eye_r_look_up: 0.9, eye_l_look_up: 0.9}}
+    - {at: head_impact, dt: 5.00, keys: *F}
+    - {at: head_impact, dt: 7.00, keys: {mouth_U: 0.35, cheek_full: 0.5, mouth_A: 0.2, mouth_sad: 0.3, eye_half_close_L: 0.6, eye_half_close_R: 0.6, eye_r_look_up: 0.8, eye_l_look_up: 0.8}}   # G
   # worn guard without teeth geometry: seated behind the lip edge her mouth_A key opens, scaled
   # to her narrow face (6-7.5 cm wide just behind the lips), on the head bone. By eye.
   teeth_mesh: Body
