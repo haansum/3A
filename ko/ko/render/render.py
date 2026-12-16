@@ -857,8 +857,12 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
     if R.get('mouthguard') == 'worn':
         from . import fx as FXg_
         # the mesh carrying the upperTeeth group: Genesis bodies carry it, others name it
-        tm_ = (lock['character'].get('face') or {}).get('teeth_mesh', 'Genesis 8 Female Mesh')
-        g_ = FXg_.seat_mouthguard(sc, coll, body_name=tm_)
+        fcg_ = lock['character'].get('face') or {}
+        tm_ = fcg_.get('teeth_mesh', 'Genesis 8 Female Mesh')
+        if fcg_.get('guard_lips'):       # no teeth geometry: seat behind the lips (anime faces)
+            g_ = FXg_.seat_mouthguard_lips(sc, coll, fcg_['guard_lips'], body_name=tm_)
+        else:
+            g_ = FXg_.seat_mouthguard(sc, coll, body_name=tm_)
         print('[render] mouthguard worn:', bool(g_))
     shots = make_cameras(lock, fr, root, coll, fps)
     if 'face' in shots:

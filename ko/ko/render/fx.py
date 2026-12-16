@@ -206,6 +206,85 @@ def seat_mouthguard(sc, coll, skel_name='KO_skeleton', body_name='Genesis 8 Fema
     return g
 
 
+def seat_mouthguard_lips(sc, coll, cfg, skel_name='KO_skeleton', body_name='Body', frame=1,
+                         rgb=(0.02, 0.10, 0.55)):
+    """Worn guard for faces with no teeth geometry (anime rigs; Freya 2026-12-16 "render
+    mouthpiece"): the lip edge is the midline vertex the rig's mouth-open key moves most; the
+    guard's front sits behind_mm behind it, its middle up_mm above it, scaled to the face, and
+    bone-parented to the head so it rides with it. Shows wherever the lips part. Offsets by eye.
+    cfg: {key: mouth_A, scale: 0.75, behind_mm: 2, up_mm: 2, head_bone: DEF-spine.006}"""
+    import numpy as np
+    sk, body = bpy.data.objects.get(skel_name), bpy.data.objects.get(body_name)
+    hbn = cfg.get('head_bone', 'DEF-spine.006')
+    kb = body.data.shape_keys.key_blocks.get(cfg.get('key', 'mouth_A')) if body and body.data.shape_keys else None
+    if sk is None or kb is None or hbn not in sk.pose.bones:
+        return None
+    base = np.array([v.co[:] for v in body.data.shape_keys.key_blocks[0].data])
+    mv = np.linalg.norm(np.array([v.co[:] for v in kb.data]) - base, axis=1)
+    mid = np.nonzero((np.abs(base[:, 0]) < 0.004) & (mv > 0.001))[0]
+    if not len(mid):
+        return None
+    i_lip = int(mid[np.argmax(mv[mid])])
+    sc.frame_set(frame)
+    dg = bpy.context.evaluated_depsgraph_get()
+    saved = [(md, md.show_viewport) for md in body.modifiers if md.type != 'ARMATURE']
+    for md, _ in saved:
+        md.show_viewport = False
+    dg.update()
+    ev = body.evaluated_get(dg)
+    me = ev.to_mesh()
+    lip = body.matrix_world @ me.vertices[i_lip].co
+    from mathutils.bvhtree import BVHTree
+    skin = BVHTree.FromPolygons([body.matrix_world @ v.co for v in me.vertices],
+                                [tuple(p.vertices) for p in me.polygons])
+    ev.to_mesh_clear()
+    for md, s_ in saved:
+        md.show_viewport = s_
+    dg.update()
+    hb = sk.pose.bones[hbn]
+    head_c, head_t = sk.matrix_world @ hb.head, sk.matrix_world @ hb.tail
+    up = (head_t - head_c).normalized()
+    fwd = lip - head_c
+    fwd = (fwd - up * fwd.dot(up)).normalized()
+    sc_ = float(cfg.get('scale', 0.75))
+    g = make_mouthguard(coll, name='KO_guard_worn', rgb=rgb)
+    for n_ in g.data.materials[0].node_tree.nodes:
+        if n_.type == 'BSDF_PRINCIPLED':
+            for k_, v_ in (('Transmission Weight', 0.15), ('Roughness', 0.25), ('Coat Weight', 0.4)):
+                if k_ in n_.inputs:
+                    n_.inputs[k_].default_value = v_
+    g.rotation_mode = 'QUATERNION'
+    g.rotation_quaternion = fwd.to_track_quat('Y', 'Z')
+    # The face curves back fast from an anime mouth, so a fixed offset puts the arch's sides
+    # through the lips and cheeks (2026-12-16: guard read as blue lipstick). With the mouth shut,
+    # every guard vertex facing forward must have skin in front of it (ray along fwd); step back
+    # 0.5 mm until it does, shrinking 10 % whenever it would sit more than 8 mm deep.
+    gl = [v.co.copy() for v in g.data.vertices]
+    back = cfg.get('behind_mm', 2.0) / 1000
+    for _ in range(80):
+        front = 0.040 * sc_                              # arch front surface, local +Y (make_mouthguard)
+        g.scale = (sc_, sc_, sc_)
+        g.location = lip - fwd * (front + back) + up * (cfg.get('up_mm', 2.0) / 1000)
+        bpy.context.view_layer.update()
+        M_ = g.matrix_world
+        out_ = sum(1 for c in gl if (M_.to_3x3() @ c).dot(fwd) > 0 and
+                   skin.ray_cast(M_ @ c, fwd, 0.05)[0] is None)
+        if out_ == 0:
+            break
+        back += 0.0005
+        if back > 0.008:
+            sc_ *= 0.9
+            back = cfg.get('behind_mm', 2.0) / 1000
+    print('[fx] guard behind lips: scale %.2f, front %.1f mm behind the lip edge, %d verts out'
+          % (sc_, back * 1000, out_))
+    bpy.context.view_layer.update()
+    mw = g.matrix_world.copy()
+    g.parent, g.parent_type, g.parent_bone = sk, 'BONE', hbn
+    bpy.context.view_layer.update()
+    g.matrix_world = mw
+    return g
+
+
 def eject_mouthguard(sc, coll, t0, v0, fps, frames, seed=0, spin=(14.0, 6.0, 9.0)):
     """Mouthguard leaves the mouth at t0 (s) with velocity v0 (world, m/s) and tumbles."""
     ob = make_mouthguard(coll)

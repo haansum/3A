@@ -3,7 +3,7 @@
 #   python tools/prep_freya.py "assets_cache/freya/Freya Danchro.blend" assets_cache/freya/freya_fight.blend
 # Her shipped outfit is removed there; bra + shorts are cut from her skin and face the coverage
 # gate as native garments. Local file only; it carries adult anatomy controls the pipeline does
-# not use. No teeth geometry (anime face): no worn mouthguard possible.
+# not use. No teeth geometry (anime face): the worn guard is seated behind the lips (guard_lips).
 name: freya_fight
 source:
   file: assets_cache/freya/freya_fight.blend
@@ -14,6 +14,10 @@ face:
   gaze_up: 0.52
   gaze_side: 0.35
   ko_keys: {mouth_sad: 0.5, mouth_A: 0.3}
+  # worn guard without teeth geometry: seated behind the lip edge her mouth_A key opens, scaled
+  # to her narrow face (6-7.5 cm wide just behind the lips), on the head bone. By eye.
+  teeth_mesh: Body
+  guard_lips: {key: mouth_A, scale: 0.75, behind_mm: 2, up_mm: 2, head_bone: DEF-spine.006}
 outfit:
   body: Body
   bust_bone: DEF-breast.L
