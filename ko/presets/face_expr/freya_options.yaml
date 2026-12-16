@@ -1,0 +1,35 @@
+# Freya expression options for the out / on-the-canvas moment (owner 2026-12-16: "show me facial
+# expression options"). Her anime shape keys, not the Genesis channels. Eyes stay open (house rule);
+# gaze aims at ~30 % pupil showing (owner rule) via her look-up keys + lids. Values by eye.
+# A: what the take renders now (reference)
+A_current:
+  note: "now: mouth_sad .5, mouth_A .3, look up .52"
+  keys: {}
+B_rolled:
+  note: "eyes rolled up, lids half down, slack jaw"
+  keys: {eye_r_look_up: 1.0, eye_l_look_up: 1.0, eye_half_close_L: 0.45, eye_half_close_R: 0.45,
+         mouth_A: 0.45, mouth_sad: 0.3, eyebrows_up: 0.25}
+C_dazed_asym:
+  note: "uneven lids, sad brows, mouth slid to her left"
+  keys: {eye_r_look_up: 0.7, eye_l_look_up: 0.7, eye_half_close_L: 0.65, eye_half_close_R: 0.25,
+         eyebrows_sad: 0.6, mouth_slide_L: 0.45, mouth_A: 0.3, mouth_sad: 0.4}
+D_tonic_clench:
+  note: "jaw clenched on the guard, knit brows (tonic phase)"
+  keys: {mouth_clench: 0.8, mouth_A: 0.0, mouth_sad: 0.0, eyebrows_anger: 0.35, eyebrows_down: 0.3,
+         eye_half_close_L: 0.3, eye_half_close_R: 0.3, eye_r_look_up: 0.8, eye_l_look_up: 0.8}
+E_pained:
+  note: "pained brows, lids heavy, mouth barely open"
+  keys: {eyebrows_sad: 1.0, eye_sad: 0.6, mouth_sad: 0.7, mouth_A: 0.15,
+         eye_half_close_L: 0.35, eye_half_close_R: 0.35, eye_r_look_up: 0.6, eye_l_look_up: 0.6}
+F_gone_open:
+  note: "fully out: jaw dropped round, brows flat"
+  keys: {mouth_O: 0.45, mouth_A: 0.35, mouth_sad: 0.2, eyebrows_up: 0.15,
+         eye_half_close_L: 0.55, eye_half_close_R: 0.55, eye_r_look_up: 0.9, eye_l_look_up: 0.9}
+G_snore:
+  note: "breathing out: lips loose, cheek puffed, lids low"
+  keys: {mouth_U: 0.35, cheek_full: 0.5, mouth_A: 0.2, mouth_sad: 0.3,
+         eye_half_close_L: 0.6, eye_half_close_R: 0.6, eye_r_look_up: 0.8, eye_l_look_up: 0.8}
+H_stunned_white:
+  note: "eyes up + pupils small (eye_white_up), brows up"
+  keys: {eye_white_up: 0.8, eye_pupil_narrow: 0.6, eye_r_look_up: 0.8, eye_l_look_up: 0.8,
+         eyebrows_surprise: 0.4, mouth_A: 0.4, mouth_sad: 0.3}
