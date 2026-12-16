@@ -1,0 +1,46 @@
+# Moving previews of Freya's timeline expressions (owner 2026-12-16: "3s@15fps previews of each
+# facial expression dynamically moving"). Poses = the timeline poses in
+# presets/characters/freya_fight.yaml; ramp eases in from the take's face, drift is a smooth
+# per-key wander (fraction of the value), osc adds named rhythms [amplitude, Hz, phase deg].
+# Motion by eye, a reference for the look, not the take.
+C_dazed:
+  note: stunned on her feet after hook 1
+  keys: {eye_r_look_up: 0.7, eye_l_look_up: 0.7, eye_half_close_L: 0.65, eye_half_close_R: 0.25,
+         eyebrows_sad: 0.6, mouth_slide_L: 0.45, mouth_A: 0.3, mouth_sad: 0.4}
+  ramp: 0.5
+  drift: 0.15
+  drift_hz: 0.9
+  osc: {eye_half_close_L: [0.12, 0.45], mouth_slide_L: [0.12, 0.35, 90], eye_r_look_up: [0.15, 0.3, 40],
+        eye_l_look_up: [0.15, 0.3, 40]}          # lids sag and catch, jaw wanders, eyes swim
+B_rolling:
+  note: hook 2 takes her out, eyes roll up
+  keys: {eye_r_look_up: 1.0, eye_l_look_up: 1.0, eye_half_close_L: 0.45, eye_half_close_R: 0.45,
+         mouth_A: 0.45, mouth_sad: 0.3, eyebrows_up: 0.25}
+  ramp: 1.4                                       # the roll is slow, not a snap
+  drift: 0.06
+  drift_hz: 0.6
+  osc: {eye_half_close_L: [0.06, 0.8], eye_half_close_R: [0.06, 0.8, 60]}   # lid flutter
+D_clench:
+  note: tonic, jaw clamped on the guard
+  keys: {mouth_clench: 0.8, eyebrows_anger: 0.35, eyebrows_down: 0.3, eye_half_close_L: 0.3,
+         eye_half_close_R: 0.3, eye_r_look_up: 0.8, eye_l_look_up: 0.8}
+  ramp: 0.25                                      # tonic onset is quick
+  drift: 0.05
+  drift_hz: 1.2
+  osc: {mouth_clench: [0.06, 7.0], eyebrows_down: [0.04, 7.0, 90]}   # fine strain tremor
+F_gone:
+  note: tonic fades, fully limp
+  keys: {mouth_O: 0.45, mouth_A: 0.35, mouth_sad: 0.2, eyebrows_up: 0.15, eye_half_close_L: 0.55,
+         eye_half_close_R: 0.55, eye_r_look_up: 0.9, eye_l_look_up: 0.9}
+  ramp: 1.6                                       # jaw sags open slowly as the tone drains
+  drift: 0.05
+  drift_hz: 0.4
+  osc: {mouth_A: [0.04, 0.33]}                    # slow breath
+G_breathing:
+  note: settled, breathing out
+  keys: {mouth_U: 0.35, cheek_full: 0.5, mouth_A: 0.2, mouth_sad: 0.3, eye_half_close_L: 0.6,
+         eye_half_close_R: 0.6, eye_r_look_up: 0.8, eye_l_look_up: 0.8}
+  ramp: 0.6
+  drift: 0.05
+  drift_hz: 0.5
+  osc: {cheek_full: [0.35, 0.33], mouth_U: [0.2, 0.33, 20], mouth_A: [0.1, 0.33, -60]}   # one breath per 3 s

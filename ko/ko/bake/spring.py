@@ -69,7 +69,8 @@ def rot_between(a, b):
 
 
 def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5, 1.0),
-                   zeta=0.3, gravity=1.0, radius=0.012, friction=0.3, hz=240, preroll=0.5):
+                   zeta=0.3, gravity=1.0, radius=0.012, friction=0.3, hz=240, preroll=0.5,
+                   face=None):
     """parent_M: (F, 4, 4) world matrix of the bone the chain hangs from, at each output frame.
     L: J local 4x4 matrices, bone j relative to bone j-1 (j=0: relative to the parent), at rest.
     segs: J strand segments, each in its bone's local frame (head -> next head). Not the bone
@@ -77,6 +78,11 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
     back while the strand hangs down, 2026-12-16), and the strand is what has to hang.
     colliders: [(centers (F, 3), r)] spheres following the body. floor_z: canvas height or None.
     freq: natural frequency (Hz) at the root and at the tip, geometric in between.
+    face: optional keep-out in front of the face (owner 2026-12-16 "hair stays off her face"):
+      (frames (F, 4, 4), half_width, (z_lo, z_hi)). Each frame's columns are her side, her
+      forward and her up axes, its origin the skull centre. A strand point in front of it
+      (forward > 0) within half_width to the side and between z_lo and z_hi is moved sideways
+      to the nearer edge, so the hair parts around the face instead of hanging across it.
     Returns (F, J, 4, 4) world matrices of the chain bones."""
     parent_M = np.asarray(parent_M, float)
     F, J = len(parent_M), len(L)
@@ -91,14 +97,25 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
     pq = [quat_from_mat(m[:3, :3]) for m in parent_M]
     pp = parent_M[:, :3, 3]
     cols = [(np.asarray(cc, float), float(r)) for cc, r in colliders]
+    if face is not None:
+        fM = np.asarray(face[0], float)
+        fq = [quat_from_mat(m[:3, :3]) for m in fM]
+        fw, (flo, fhi) = float(face[1]), face[2]
 
     def parent_at(f, u):
+        fa = None
         if f >= F - 1:
-            return parent_M[F - 1], [cc[F - 1] for cc, _ in cols]
+            if face is not None:
+                fa = fM[F - 1]
+            return parent_M[F - 1], [cc[F - 1] for cc, _ in cols], fa
         M = np.eye(4)
         M[:3, :3] = mat_from_quat(slerp(pq[f], pq[f + 1], u))
         M[:3, 3] = pp[f] + u * (pp[f + 1] - pp[f])
-        return M, [cc[f] + u * (cc[f + 1] - cc[f]) for cc, _ in cols]
+        if face is not None:
+            fa = np.eye(4)
+            fa[:3, :3] = mat_from_quat(slerp(fq[f], fq[f + 1], u))
+            fa[:3, 3] = fM[f, :3, 3] + u * (fM[f + 1, :3, 3] - fM[f, :3, 3])
+        return M, [cc[f] + u * (cc[f + 1] - cc[f]) for cc, _ in cols], fa
 
     # rigid start
     Ms = np.zeros((J, 4, 4))
@@ -109,9 +126,9 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
     x = np.array([Ms[j, :3, 3] + Ms[j, :3, :3] @ segs[j] for j in range(J)])
     v = np.zeros((J, 3))
     T_last = x.copy()
-    stats = {'floor_contacts': 0, 'collider_pushes': 0}
+    stats = {'floor_contacts': 0, 'collider_pushes': 0, 'face_pushes': 0}
 
-    def step(Mpar, ccs):
+    def step(Mpar, ccs, fa):
         Mp_ = Mpar
         for j in range(J):
             Mr = Mp_ @ L[j]
@@ -136,6 +153,12 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
                     if m < r + radius and m > 1e-9:
                         xn = cen + e / m * (r + radius)
                         stats['collider_pushes'] += 1
+                if fa is not None:
+                    q = fa[:3, :3].T @ (xn - fa[:3, 3])          # side, forward, up
+                    if q[1] > 0 and abs(q[0]) < fw and flo < q[2] < fhi:
+                        sgn = np.sign(q[0]) if abs(q[0]) > 1e-6 else (np.sign(fa[:3, 0] @ (x[j] - fa[:3, 3])) or 1.0)
+                        xn = xn + fa[:3, 0] * (sgn * fw - q[0])
+                        stats['face_pushes'] += 1
                 if floor_z is not None and xn[2] < floor_z + radius:
                     xn[2] = floor_z + radius
                     contact = True
@@ -152,14 +175,14 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
             Ms[j] = M
             Mp_ = M
 
-    M0, c0 = parent_at(0, 0.0)
+    M0, c0, f0 = parent_at(0, 0.0)
     for _ in range(int(round(preroll / dt))):            # settle under gravity before frame 1
-        step(M0, c0)
+        step(M0, c0, f0)
     out = np.zeros((F, J, 4, 4))
     for f in range(F):
         out[f] = Ms
         if f < F - 1:
             for s in range(n_sub):
-                Mpar, ccs = parent_at(f, (s + 1) / n_sub)
-                step(Mpar, ccs)
+                Mpar, ccs, fa = parent_at(f, (s + 1) / n_sub)
+                step(Mpar, ccs, fa)
     return out, stats

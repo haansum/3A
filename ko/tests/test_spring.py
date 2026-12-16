@@ -113,3 +113,18 @@ def test_strand_not_bone_axis():
     tip = out[-1, 1, :3, 3] + out[-1, 1, :3, :3] @ np.array(sg[1])
     assert np.allclose(tip, [0, 0, 1.5 - 0.30], atol=2e-3)
     assert np.allclose(out[-1, 0, :3, :3], np.eye(3), atol=1e-3)   # nothing rotated
+
+
+def test_face_keepout_parts_the_hair():
+    """a chain hanging straight down in front of a face keep-out ends up beside it"""
+    Ls, ln = down_chain()
+    M = still(48)
+    M[:, 0, 3] = 0.01                                          # just off centre: parts to +x
+    fr = np.tile(np.eye(4), (48, 1, 1))                         # side +x, forward +y, up +z
+    fr[:, :3, 3] = [0, -0.05, 1.5]                              # chain hangs in front of origin
+    out, st = simulate_chain(M, Ls, segs(ln), fps=24, face=(fr, 0.06, (-0.5, 0.1)))
+    p = np.concatenate([out[-1, 1:, :3, 3], tips(out, ln)[-1:, -1]], 0)
+    q = p - fr[0, :3, 3]
+    inside = (q[:, 1] > 0) & (np.abs(q[:, 0]) < 0.06 - 1e-3) & (q[:, 2] > -0.5) & (q[:, 2] < 0.1)
+    assert not inside.any()
+    assert st['face_pushes'] > 0

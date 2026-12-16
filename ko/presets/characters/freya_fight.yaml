@@ -65,3 +65,7 @@ hair_spring:
   gravity: 1.0
   radius: 0.012
   friction: 0.3
+  # hair kept off her face (owner 2026-12-16): strand points in front of the skull centre, within
+  # 6 cm of her midline, from 14 cm below to 5 cm above it (chin to brow), are moved sideways to
+  # that edge, so the hair parts around the face. Sizes from her face (6-7.5 cm wide), by eye
+  face_keepout: {half_width: 0.06, z: [-0.14, 0.05]}

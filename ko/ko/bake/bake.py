@@ -507,10 +507,29 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
         nk = len(pos_h)
         col_c = {bn: np.array([(sim_world(bn, k) @ loc)[:] for k in range(nk)]) for bn, (loc, _) in cols.items()}
         floor_z = float(origin.z)
+        # face keep-out (owner 2026-12-16 "add the face barrier so hair stays off her face"):
+        # a frame on the skull centre with her side / forward / up axes, riding the head
+        face_ = None
+        fk = hs.get('face_keepout')
+        hbn = bone_of.get('head')
+        if fk and hbn in cols:
+            Rh = (Wa @ neutral[hbn]).to_3x3().normalized()
+            her = Matrix((Cinv.to_3x3() @ Vector((1, 0, 0)), Cinv.to_3x3() @ Vector((0, -1, 0)),
+                          Vector((0, 0, 1)))).transposed()        # columns: side, forward, up (world)
+            Rl = Rh.inverted() @ her
+            locf = cols[hbn][0]
+            FM = []
+            for k in range(nk):
+                H = sim_world(hbn, k)
+                m = (H.to_3x3().normalized() @ Rl).to_4x4()
+                m.translation = H @ locf
+                FM.append(np.array(m))
+            face_ = (np.array(FM), float(fk.get('half_width', 0.06)), tuple(fk.get('z', (-0.14, 0.05))))
         kmap = np.minimum(np.round(ft * HZ_IN).astype(int), nk - 1)
         hs_rep = {'chains': len(chains), 'bones': sum(len(c) for c in chains),
                   'colliders': {bn: round(r, 3) for bn, (_, r) in cols.items()}, 'per_chain_radii': {},
-                  'floor_contacts': 0, 'collider_pushes': 0}
+                  'floor_contacts': 0, 'collider_pushes': 0, 'face_pushes': 0,
+                  'face_keepout': bool(fk and hbn in cols)}
         for ch in chains:
             par = ch[0].parent.name
             PW = [anc_world(par, k) for k in range(nk)]
@@ -538,7 +557,7 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
                                        floor_z=floor_z, freq=tuple(hs.get('freq_hz', (2.5, 1.0))),
                                        zeta=float(hs.get('damping', 0.35)),
                                        gravity=float(hs.get('gravity', 1.0)), radius=radius,
-                                       friction=float(hs.get('friction', 0.3)))
+                                       friction=float(hs.get('friction', 0.3)), face=face_)
             for kk_ in st_:
                 hs_rep[kk_] += st_[kk_]
             for b in ch:
