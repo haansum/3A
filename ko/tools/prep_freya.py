@@ -265,6 +265,12 @@ def main():
     for n in gone:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
     body = bpy.data.objects['Body']
+    # under a compression bra the nipple detail keys only print through the fabric: off, on the
+    # body itself so the skin that renders matches the surface the bra is cut from
+    for kn in ('Nipples Defined', 'Nipple Radius'):
+        kb = body.data.shape_keys.key_blocks.get(kn) if body.data.shape_keys else None
+        if kb is not None:
+            kb.value = 0.0
     rig = next(m.object for m in body.modifiers if m.type == 'ARMATURE')
 
     # shape-mixed working copy (bind pose): the surface the garments are cut from
