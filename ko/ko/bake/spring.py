@@ -70,7 +70,7 @@ def rot_between(a, b):
 
 def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5, 1.0),
                    zeta=0.3, gravity=1.0, radius=0.012, friction=0.3, hz=240, preroll=0.5,
-                   face=None):
+                   face=None, max_angle=None, max_speed=None):
     """parent_M: (F, 4, 4) world matrix of the bone the chain hangs from, at each output frame.
     L: J local 4x4 matrices, bone j relative to bone j-1 (j=0: relative to the parent), at rest.
     segs: J strand segments, each in its bone's local frame (head -> next head). Not the bone
@@ -83,6 +83,11 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
       forward and her up axes, its origin the skull centre. A strand point in front of it
       (forward > 0) within half_width to the side and between z_lo and z_hi is moved sideways
       to the nearer edge, so the hair parts around the face instead of hanging across it.
+    max_angle: swing cone (degrees) of each segment about its rigid target direction. Hair has
+      bending stiffness a point chain lacks; without a cone a head snap whips strands past
+      ~150 deg, where the swing rotation is ill-defined and the cards spin (render 2026-12-16).
+    max_speed: cap (m/s) on point speed. Position corrections (collisions, keep-out) become
+      velocity in PBD; a large push otherwise flings the strand.
     Returns (F, J, 4, 4) world matrices of the chain bones."""
     parent_M = np.asarray(parent_M, float)
     F, J = len(parent_M), len(L)
@@ -92,6 +97,8 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
     k = (2 * np.pi * fr) ** 2
     c = 2 * zeta * 2 * np.pi * fr
     gvec = np.array([0, 0, -G * gravity])
+    cos_max = np.cos(np.radians(max_angle)) if max_angle is not None else None
+    sin_max = np.sin(np.radians(max_angle)) if max_angle is not None else None
     n_sub = max(1, int(round(hz / fps)))
     dt = 1.0 / (fps * n_sub)
     pq = [quat_from_mat(m[:3, :3]) for m in parent_M]
@@ -147,6 +154,14 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
                 d = xn - head
                 n = np.linalg.norm(d)
                 xn = head + (d / n if n > 1e-9 else axis) * length
+                if cos_max is not None:            # swing cone about the rigid direction
+                    dn_ = (xn - head) / length
+                    ca = dn_ @ axis
+                    if ca < cos_max:
+                        perp = dn_ - ca * axis
+                        pn = np.linalg.norm(perp)
+                        perp = perp / pn if pn > 1e-9 else np.cross(axis, [1.0, 0, 0]) / max(np.linalg.norm(np.cross(axis, [1.0, 0, 0])), 1e-9)
+                        xn = head + (cos_max * axis + sin_max * perp) * length
                 for (cc, r), cen in zip(cols, ccs):
                     e = xn - cen
                     m = np.linalg.norm(e)
@@ -190,6 +205,10 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
                     contact = True
                     stats['floor_contacts'] += 1
             v[j] = (xn - x[j]) / dt
+            if max_speed is not None:
+                sp = np.linalg.norm(v[j])
+                if sp > max_speed:
+                    v[j] *= max_speed / sp
             if contact:
                 v[j][:2] *= (1 - friction)
                 v[j][2] = max(v[j][2], 0.0)

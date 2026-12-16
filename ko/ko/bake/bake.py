@@ -590,7 +590,8 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
                                        floor_z=floor_z, freq=tuple(hs.get('freq_hz', (2.5, 1.0))),
                                        zeta=float(hs.get('damping', 0.35)),
                                        gravity=float(hs.get('gravity', 1.0)), radius=radius,
-                                       friction=float(hs.get('friction', 0.3)), face=fch)
+                                       friction=float(hs.get('friction', 0.3)), face=fch,
+                                       max_angle=hs.get('max_angle'), max_speed=hs.get('max_speed'))
             for kk_ in st_:
                 hs_rep[kk_] += st_[kk_]
             for b in ch:

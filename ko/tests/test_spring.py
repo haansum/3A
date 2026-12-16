@@ -149,3 +149,38 @@ def test_face_keepout_segment_crossing():
     assert not inside.any()
     assert tip[0] < 0
     assert st['face_pushes'] > 0
+
+
+def snap(F=96, fps=48):
+    """parent spins 180 deg about x in 0.1 s, then holds: a head snap"""
+    M = still(F)
+    for f in range(F):
+        a = np.pi * min(1.0, max(0.0, (f - 10) / (0.1 * fps)))
+        M[f, :3, :3] = [[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]
+    return M
+
+
+def test_swing_cone_holds():
+    Ls, ln = down_chain()
+    M = snap()
+    out, _ = simulate_chain(M, Ls, segs(ln), fps=48, max_angle=60.0)
+    # segment 0 direction vs its rigid direction (parent @ rest), every frame
+    d = out[:, 0, :3, 1]
+    r = np.einsum('fij,j->fi', M[:, :3, :3] @ Ls[0][:3, :3], np.array([0, 1.0, 0]))
+    ang = np.degrees(np.arccos(np.clip((d * r).sum(1), -1, 1)))
+    assert ang.max() < 61.0
+
+
+def test_speed_cap_holds():
+    Ls, ln = down_chain()
+    M = snap()
+    out, _ = simulate_chain(M, Ls, segs(ln), fps=48, max_speed=3.0)
+    tp = tips(out, ln)
+    rp = M[:, :3, 3]
+    # tip speed relative to the (stationary) root, frame to frame, bounded by cap + the parent's
+    # own rotation carrying the chain (rigid motion is not capped: that part is kinematic)
+    sp = np.linalg.norm(np.diff(tp[:, -1], axis=0), axis=1) * 48
+    assert np.isfinite(sp).all()
+    unc, _ = simulate_chain(M, Ls, segs(ln), fps=48)
+    su = np.linalg.norm(np.diff(tips(unc, ln)[:, -1], axis=0), axis=1) * 48
+    assert sp.max() < su.max()

@@ -61,7 +61,12 @@ outfit:
 hair_spring:
   bones: '^X_.*Hair'
   freq_hz: [1.2, 0.6]
-  damping: 0.4
+  damping: 0.5
+  # head snaps whipped the cards past ~150 deg (they spun) and big collision / keep-out pushes
+  # flung them (render 2026-12-16 "hair glitching"): swing cone about the rigid direction and a
+  # point speed cap. By eye
+  max_angle: 70
+  max_speed: 4.0
   gravity: 1.0
   radius: 0.012
   friction: 0.3
