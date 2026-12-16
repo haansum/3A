@@ -128,3 +128,24 @@ def test_face_keepout_parts_the_hair():
     inside = (q[:, 1] > 0) & (np.abs(q[:, 0]) < 0.06 - 1e-3) & (q[:, 2] > -0.5) & (q[:, 2] < 0.1)
     assert not inside.any()
     assert st['face_pushes'] > 0
+
+
+def test_face_keepout_segment_crossing():
+    """a strand rooted beside the face and angled across it, with its tip beyond the far edge,
+    is swung back to its own side: no point along the segment stays in front of the face"""
+    d = np.array([np.sin(1.0), 0, -np.cos(1.0)])
+    L0 = np.eye(4)
+    L0[:3, :3] = rot_between(np.array([0, 1.0, 0]), d)
+    M = still(48)
+    M[:, 0, 3] = -0.08
+    fr = np.tile(np.eye(4), (48, 1, 1))
+    fr[:, :3, 3] = [0, -0.05, 1.5]
+    out, st = simulate_chain(M, [L0], [(0, 0.3, 0)], fps=24, gravity=0.0, freq=(4.0,),
+                             face=(fr, 0.06, (-0.5, 0.1)))
+    h = out[-1, 0, :3, 3]
+    tip = h + out[-1, 0, :3, 1] * 0.3
+    p = h + np.linspace(0, 1, 21)[:, None] * (tip - h) - fr[0, :3, 3]
+    inside = (p[:, 1] > 0) & (np.abs(p[:, 0]) < 0.06 - 2e-3) & (p[:, 2] > -0.5) & (p[:, 2] < 0.1)
+    assert not inside.any()
+    assert tip[0] < 0
+    assert st['face_pushes'] > 0

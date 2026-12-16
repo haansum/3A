@@ -154,11 +154,37 @@ def simulate_chain(parent_M, L, segs, fps, colliders=(), floor_z=None, freq=(2.5
                         xn = cen + e / m * (r + radius)
                         stats['collider_pushes'] += 1
                 if fa is not None:
-                    q = fa[:3, :3].T @ (xn - fa[:3, 3])          # side, forward, up
-                    if q[1] > 0 and abs(q[0]) < fw and flo < q[2] < fhi:
-                        sgn = np.sign(q[0]) if abs(q[0]) > 1e-6 else (np.sign(fa[:3, 0] @ (x[j] - fa[:3, 3])) or 1.0)
-                        xn = xn + fa[:3, 0] * (sgn * fw - q[0])
+                    # the whole segment, not only its tip: a strand whose ends sit either side of
+                    # the face still crosses it. The segment is clipped to the slab in front of
+                    # the face; its deepest point there swings the tip out by its overshoot over
+                    # its lever (u), back to the side the segment is rooted on (the tip's side
+                    # when the root is on the midline)
+                    side = fa[:3, 0]
+                    qh = fa[:3, :3].T @ (head - fa[:3, 3])
+                    for _p in range(4):                  # swing, keep the length, re-test
+                        qd = fa[:3, :3].T @ (xn - head)
+                        u0, u1 = 0.0, 1.0                # clip the segment to the slab in front
+                        for a_, b_ in ((qh[1], qd[1]), (qh[2] - flo, qd[2]), (fhi - qh[2], -qd[2])):
+                            if abs(b_) < 1e-12:          # a_ + u*b_ > 0 must hold
+                                if a_ <= 0:
+                                    u0, u1 = 1.0, 0.0
+                            elif b_ > 0:
+                                u0 = max(u0, -a_ / b_)
+                            else:
+                                u1 = min(u1, -a_ / b_)
+                        if u0 >= u1:
+                            break
+                        ref = qh[0] if abs(qh[0]) > 1e-3 else side @ (x[j] - fa[:3, 3])
+                        sgn = np.sign(ref) or 1.0
+                        # side coordinate is linear along the segment: its worst point is an end
+                        us = u0 if sgn * (qh[0] + u0 * qd[0]) < sgn * (qh[0] + u1 * qd[0]) else u1
+                        sw_ = qh[0] + us * qd[0]
+                        if sgn * sw_ >= fw or us < 1e-3:  # clear, or the root itself is in front
+                            break
+                        xn = xn + side * (sgn * fw * 1.01 - sw_) / us
                         stats['face_pushes'] += 1
+                        d = xn - head
+                        xn = head + d / max(np.linalg.norm(d), 1e-9) * length
                 if floor_z is not None and xn[2] < floor_z + radius:
                     xn[2] = floor_z + radius
                     contact = True
