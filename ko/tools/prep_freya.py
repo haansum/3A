@@ -179,6 +179,49 @@ def cut_garment(src, sel, name, smooth_bust, trim, rgb, outline):
         else:                                              # snug, over the smoothed skin
             settle(v, 0.0025, pull=True, surf=tree_s)
             settle(v, 0.0012)
+    # nearest-point settling can latch onto interior anatomy (these rigs carry it), leaving
+    # fabric up to 1 cm under the visible skin, which then shows through (render 2026-12-16,
+    # upper bust). Final pass: along the fabric normal, nothing of the skin may lie outside it,
+    # measured from 2 cm out inward so the first hit is the outermost skin
+    for _ in range(3):
+        bm.normal_update()
+        moved = 0
+        for v in bm.verts:
+            p = M @ v.co
+            n = (M.to_3x3() @ v.normal).normalized()
+            if n.length < 0.5:
+                continue
+            loc = tree.ray_cast(p + n * 0.02, -n, 0.02 + 0.004)[0]
+            if loc is not None and (loc - p).dot(n) > -0.0008:
+                v.co = inv @ (loc + n * 0.0008)
+                moved += 1
+        if not moved:
+            break
+    # ...and from the skin's side: where the fabric spans a hollow (the cleavage) its faces cut
+    # the slopes between fabric vertices; skin found outside a face pushes that face's corners
+    sn = np.array([(src.matrix_world.to_3x3() @ v.normal).normalized()[:] for v in me.vertices])
+    near = grow(sel, ed, 3)
+    skin = np.nonzero(exterior(co, tree, np.nonzero(near)[0]))[0]      # no interior anatomy
+    for _ in range(6):
+        bm.faces.ensure_lookup_table()
+        bt = BVHTree.FromBMesh(bm)
+        bm.normal_update()
+        push = {}
+        for i in skin:
+            p, n = Vector(co[i]), Vector(sn[i])
+            hit = bt.ray_cast(inv @ (p - n * 1e-4), inv.to_3x3() @ -n, 0.012)
+            if hit[0] is None or bt.ray_cast(inv @ (p + n * 1e-4), inv.to_3x3() @ n, 0.012)[0] is not None:
+                continue
+            f = bm.faces[hit[2]]
+            fn = (M.to_3x3() @ f.normal).normalized()
+            d = (p - M @ hit[0]).dot(fn) + 0.0008
+            if d > 0:
+                for v in f.verts:
+                    push[v] = max(push.get(v, 0.0), d)
+        if not push:
+            break
+        for v, d in push.items():
+            v.co = inv @ (M @ v.co + (M.to_3x3() @ v.normal).normalized() * d)
     bm.to_mesh(ob.data)
     bm.free()
     me2 = ob.data
