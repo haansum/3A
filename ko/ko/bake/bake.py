@@ -7,7 +7,8 @@ with no per-rig axis or sign conventions. The stage measures its own round-trip 
 bake.json; a convention bug shows up there as tens of degrees, not as a visual hunch.
 
 The sim action sits on its own named action so hand tweaks can be layered on top in the NLA.
-Not baked yet: fingers, spring-bone hair, soft tissue (they stay rigid) - listed in bake.json.
+Spring-follow hair (character preset hair_spring, ko/bake/spring.py) when the rig has hair bones.
+Not baked yet: fingers, soft tissue, cloth (they stay rigid) - listed in bake.json.
 """
 import json
 import math
@@ -142,6 +143,72 @@ def fist_layer(fc, arm, pbs, neutral, events, extra):
             n += 1
     return n
 
+
+def spring_chains(arm, pattern, min_len=0.02):
+    """root-to-tip chains of bones whose names match `pattern`: a chain starts where the parent
+    does not match and follows a single matching child (a fork ends it). Leading stub bones
+    shorter than min_len stay rigid (Freya's 1 cm side-lock roots sit on the scalp: as spring
+    bones they shrank the head collider to 3.4 cm and could swing the whole lock)"""
+    rx = re.compile(pattern)
+    hit = {b.name for b in arm.data.bones if rx.search(b.name)}
+    chains = []
+    for b in arm.data.bones:
+        if b.name in hit and b.parent is not None and b.parent.name not in hit:
+            ch = [b]
+            while True:
+                kids = [c for c in ch[-1].children if c.name in hit]
+                if len(kids) != 1:
+                    break
+                ch.append(kids[0])
+            while ch and ch[0].length < min_len:
+                ch.pop(0)
+            if ch:
+                chains.append(ch)
+    return chains
+
+
+def skin_colliders(arm, bones, Wa, head=None):
+    """a sphere per body bone, inside the skin weighted to it: only exterior skin counts (these
+    rigs carry mouth/eye-socket/anatomy interiors in the same groups), centre = its centroid in
+    the bone's frame, radius = 5th-percentile distance to it (inscribed, so it never pushes hair
+    that lies on the skin). Per-chain clamping is the caller's (hair that starts close to the
+    face must not be pushed by the skull sphere).
+    The head is different: anime rigs have little or no scalp skin under the hair, so the skin
+    centroid sits at the face (Freya: 3 cm sphere, 2026-12-16). Its sphere is a least-squares fit
+    to the cranium (exterior head skin above its median height), at 92 % of the fitted radius."""
+    from mathutils.bvhtree import BVHTree
+    meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.hide_render and
+              any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers)]
+    if not meshes:
+        return {}
+    body = max(meshes, key=lambda o: len(o.data.vertices))
+    co = np.array([(body.matrix_world @ v.co)[:] for v in body.data.vertices])
+    tree = BVHTree.FromPolygons([Vector(c) for c in co], [tuple(p.vertices) for p in body.data.polygons])
+    dirs = [Vector((x, y, z_)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1)
+            for z_ in (-1, 0, 1) if (x, y, z_) != (0, 0, 0)]
+    out = {}
+    for bn in bones:
+        if bn not in body.vertex_groups or bn not in arm.data.bones:
+            continue
+        gi = body.vertex_groups[bn].index
+        idx = [v.index for v in body.data.vertices if any(e.group == gi and e.weight > 0.5 for e in v.groups)]
+        ext = [i for i in idx if sum(tree.ray_cast(Vector(co[i].tolist()) + d * 0.003, d, 0.6)[0] is None
+                                      for d in dirs) >= 4]
+        if len(ext) < 20:
+            continue
+        P = co[ext]
+        if bn == head:
+            Q = P[P[:, 2] > np.median(P[:, 2])]
+            A = np.c_[2 * Q, np.ones(len(Q))]
+            sol = np.linalg.lstsq(A, (Q ** 2).sum(1), rcond=None)[0]
+            c = sol[:3]
+            r = 0.92 * float(np.sqrt(sol[3] + c @ c))
+        else:
+            c = P.mean(0)
+            r = float(np.percentile(np.linalg.norm(P - c, axis=1), 5))
+        if r > 0.02:
+            out[bn] = ((Wa @ arm.data.bones[bn].matrix_local).inverted() @ Vector(c.tolist()), r)
+    return out
 
 def run(lock, char_dir, sim_dir, out_dir, fps=None):
     bpy.context.preferences.filepaths.save_version = 0   # no .blend1 backups (filled the disk 2026-11-14)
@@ -396,6 +463,91 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
             else:
                 P[n] = Pp @ Lrest[n] @ basis0[n]
 
+    # ---- spring-follow hair (owner 2026-12-16 "make the hair move") ----------------------
+    # Driven by the sim's head/neck/chest resampled at 120 Hz whatever the output fps, so draft
+    # and full bakes move the same; the chains are keyed on top of the rigid pass above.
+    hs = lock['character'].get('hair_spring')
+    hs_rep = None
+    if hs:
+        from .spring import simulate_chain
+        HZ_IN = 120
+        _, pos_h, quat_h, _, _, _ = resample(z, HZ_IN)
+
+        def sim_world(bn, k):
+            kk = names.index(body_of[bn])
+            Rw = Cinv @ Quaternion(quat_h[k, kk]).to_matrix().to_4x4() @ Cinv.inverted()
+            pw = Cinv @ (Vector(pos_h[k, kk]) / s) + origin
+            return Matrix.Translation(pw) @ Rw @ Matrix.Translation(-head_w[body_of[bn]]) @ Wa @ neutral[bn]
+
+        def anc_world(bn, k):                       # rigid relative to its nearest sim bone
+            a_ = bn
+            while a_ not in body_of:
+                a_ = arm.data.bones[a_].parent.name if arm.data.bones[a_].parent else None
+                if a_ is None:
+                    return None
+            return sim_world(a_, k) @ neutral[a_].inverted() @ neutral[bn]
+
+        radius = float(hs.get('radius', 0.012))
+        chains = spring_chains(arm, hs.get('bones', r'(?i)hair'))
+        col_bones = hs.get('colliders') or [bone_of[k] for k in ('head', 'neck', 'chest') if k in bone_of]
+        cols = skin_colliders(arm, col_bones, Wa, head=bone_of.get('head'))
+        col0 = {bn: np.array((Wa @ neutral[bn] @ loc)[:]) for bn, (loc, _) in cols.items()}
+        nk = len(pos_h)
+        col_c = {bn: np.array([(sim_world(bn, k) @ loc)[:] for k in range(nk)]) for bn, (loc, _) in cols.items()}
+        floor_z = float(origin.z)
+        kmap = np.minimum(np.round(ft * HZ_IN).astype(int), nk - 1)
+        hs_rep = {'chains': len(chains), 'bones': sum(len(c) for c in chains),
+                  'colliders': {bn: round(r, 3) for bn, (_, r) in cols.items()}, 'per_chain_radii': {},
+                  'floor_contacts': 0, 'collider_pushes': 0}
+        for ch in chains:
+            par = ch[0].parent.name
+            PW = [anc_world(par, k) for k in range(nk)]
+            if PW[0] is None:
+                continue
+            Ls = [np.array(Lrest[b.name] @ basis0[b.name]) for b in ch]
+            # strand segments: head -> next head in each bone's frame; the last continues the
+            # one before it (a single bone uses its own axis). Not bone.length along +Y: these
+            # rigs often point hair bones across the strand
+            if len(ch) == 1:
+                sg = [np.array([0.0, ch[0].length, 0.0])]
+            else:
+                sg = [Ls[j + 1][:3, 3].copy() for j in range(len(ch) - 1)]
+                Rp = np.array(neutral[ch[-2].name].to_3x3().normalized())
+                Rl = np.array(neutral[ch[-1].name].to_3x3().normalized())
+                sg.append(Rl.T @ Rp @ sg[-1])            # each chain's spheres shrink so none of its tails starts inside one (rest stays rest)
+            tl = np.array([(Wa @ neutral[b.name] @ Vector(sg_.tolist()))[:] for b, sg_ in zip(ch, sg)])
+            rch = {bn: min(r, float(np.linalg.norm(tl - col0[bn], axis=1).min()) - radius - 0.003)
+                   for bn, (_, r) in cols.items()}
+            rch = {bn: r for bn, r in rch.items() if r > 0.02}
+            hs_rep['per_chain_radii'][ch[0].name] = {bn: round(r, 3) for bn, r in rch.items()}
+            out_, st_ = simulate_chain(np.array([np.array(m) for m in PW]), Ls,
+                                       sg, HZ_IN,
+                                       colliders=[(col_c[bn], r) for bn, r in rch.items()],
+                                       floor_z=floor_z, freq=tuple(hs.get('freq_hz', (2.5, 1.0))),
+                                       zeta=float(hs.get('damping', 0.35)),
+                                       gravity=float(hs.get('gravity', 1.0)), radius=radius,
+                                       friction=float(hs.get('friction', 0.3)))
+            for kk_ in st_:
+                hs_rep[kk_] += st_[kk_]
+            for b in ch:
+                pbs[b.name].rotation_mode = 'QUATERNION'
+                for c in pbs[b.name].constraints:
+                    c.mute = True
+            lastq = {}
+            for fi in range(len(ft)):
+                k = kmap[fi]
+                Pp = Wa_inv @ PW[k]
+                for j, b in enumerate(ch):
+                    Pj = Wa_inv @ Matrix(out_[k, j].tolist())
+                    q = ((Pp @ Lrest[b.name]).inverted() @ Pj).to_quaternion()
+                    if b.name in lastq and lastq[b.name].dot(q) < 0:
+                        q.negate()
+                    lastq[b.name] = q
+                    pbs[b.name].rotation_quaternion = q
+                    pbs[b.name].keyframe_insert('rotation_quaternion', frame=fi + 1)
+                    Pp = Pj
+        layers_used.append({'hair_spring': hs_rep})
+
     # face: shape keys named in the manifest, ramped in at the KO. Eyes stay open (house rule).
     t_ko = float(z['t_ko'])
     face_keys = []
@@ -443,7 +595,7 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
            'round_trip_max_rotation_error_deg': round(err_deg, 4),
            'round_trip_max_joint_position_error_mm': round(err_mm, 2),
            'face_shape_keys_driven': face_keys, 'directed_layers': layers_used,
-           'not_baked_yet': ['fingers', 'spring-bone hair', 'soft tissue', 'cloth']}
+           'not_baked_yet': ['fingers'] + ([] if hs_rep else ['spring-bone hair']) + ['soft tissue', 'cloth']}
     np.savez_compressed(os.path.join(out_dir, 'frames.npz'), t=ft, rope=rope, tone=tone, bodies=pos,
                         pelvis=pos[:, names.index('pelvis')], head=pos[:, names.index('head')],
                         head_quat=quat[:, names.index('head')],
