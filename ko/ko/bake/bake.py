@@ -100,17 +100,29 @@ def fist_weight(fc, events, tt):
     return w
 
 
+def finger_prefix(names):
+    """'' for rigs naming fingers f_index.01.L (Rigify control / MHX), 'DEF-' for Rigify deform
+    skeletons (DEF-f_index.01.L); '' when neither"""
+    names = set(names)
+    for pre in ('', 'DEF-'):
+        if f'{pre}f_index.01.L' in names or f'{pre}f_index.01.R' in names:
+            return pre
+    return ''
+
+
 def fist_layer(fc, arm, pbs, neutral, events, extra):
     """Curl the fingers (f_<finger>.0N.<side>) and thumb into a fist. The curl direction is
     measured per bone from the hand's own geometry: the palm normal comes from the knuckle row
     and the hand's long axis, and each segment bends about the local axis whose rotation swings
     its tip toward the palm. Nothing about the rig's axis conventions is assumed."""
     n = 0
+    # Rigify deform skeletons prefix them DEF- (Freya, 2026-12-16: fists 0 before this)
+    pre = finger_prefix(neutral.keys())
     for side in ('L', 'R'):
         def head(nm):
             return neutral[nm].to_translation() if nm in neutral else None
-        idx, pin, mid = head(f'f_index.01.{side}'), head(f'f_pinky.01.{side}'), head(f'f_middle.01.{side}')
-        hand = next((b for b in (f'hand.{side}', f'hand.twk.{side}', f'hand.fk.{side}') if b in neutral), None)
+        idx, pin, mid = head(f'{pre}f_index.01.{side}'), head(f'{pre}f_pinky.01.{side}'), head(f'{pre}f_middle.01.{side}')
+        hand = next((b for b in (f'{pre}hand.{side}', f'hand.{side}', f'hand.twk.{side}', f'hand.fk.{side}') if b in neutral), None)
         if None in (idx, pin, mid) or hand is None:
             continue
         a = (mid - neutral[hand].to_translation()).normalized()       # along the hand
@@ -118,7 +130,7 @@ def fist_layer(fc, arm, pbs, neutral, events, extra):
         palm = a.cross(b).normalized() * (1.0 if side == 'L' else -1.0)
         centre = mid + palm * 0.03 - a * 0.03
         for nm in [p for p in pbs.keys() if p.endswith('.' + side)]:
-            m = re.match(r'^(f_(index|middle|ring|pinky)|thumb)\.(0[123])\.' + side + '$', nm)
+            m = re.match('^' + re.escape(pre) + r'(f_(index|middle|ring|pinky)|thumb)\.(0[123])\.' + side + '$', nm)
             if not m or nm not in neutral:
                 continue
             seg = m.group(3)
