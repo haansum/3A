@@ -1,10 +1,10 @@
-# Concept F on Freya in her own bodysuit (owner upload 2026-12-11), stand-in while Izzy's files
+# Concept F on Freya in fight wear (owner 2026-12-16; was her own bodysuit, 2026-12-11), stand-in while Izzy's files
 # are missing. Base is the placeholder take (leg rise 0.25, hook 2 at 12.5).
 # Freya's stance is deeper (knees 37/25 deg at t=0) and her right knee lagged at 55 deg after hook 1
 # (outcome gate: 52.7 vs 30, 2026-12-11), so the stunned-leg phase here has no right-leg stagger, rise 0.18 and
 # tone 0.9. Phases list copied whole (lists replace); only phase[0] differs from the placeholder take.
 base: takes/placeholder/izzy_gut_hook_tonic_001_ph.yaml
-character: freya_og
+character: freya_fight
 overrides:
   controller:
     ko:

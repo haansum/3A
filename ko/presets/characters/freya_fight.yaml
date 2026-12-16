@@ -1,0 +1,34 @@
+# Freya in fight wear (owner 2026-12-16: "Sports bra and fight shorts, Make the hair move").
+# Source: the working copy tools/prep_freya.py builds from her original file (never edited):
+#   python tools/prep_freya.py "assets_cache/freya/Freya Danchro.blend" assets_cache/freya/freya_fight.blend
+# Her shipped outfit is removed there; bra + shorts are cut from her skin and face the coverage
+# gate as native garments. Local file only; it carries adult anatomy controls the pipeline does
+# not use. No teeth geometry (anime face): no worn mouthguard possible.
+name: freya_fight
+source:
+  file: assets_cache/freya/freya_fight.blend
+  sha256: null
+mass: 50.0
+bone_map: {}
+face:
+  gaze_up: 0.52
+  gaze_side: 0.35
+  ko_keys: {mouth_sad: 0.5, mouth_A: 0.3}
+outfit:
+  body: Body
+  bust_bone: DEF-breast.L
+  native_garments: [KO Bra, KO Shorts]
+  cover_groups: [Nipple, Nipple.001, Vagina and Anus]
+  min_coverage: 0.98
+# her 5 hair chains (3 long, 2 side locks): spring-follow in the bake (ko/bake/spring.py).
+# Natural frequency 1.2 Hz at the root -> 0.6 Hz at the tips (about a 0.5 m pendulum's own
+# 0.7 Hz: gravity, not bending stiffness, shapes loose long hair), damping ratio 0.4, full
+# gravity. By eye, not measured hair data. Her hair bones point across the strands; the bake
+# simulates head-to-next-head segments, not bone axes.
+hair_spring:
+  bones: '^X_.*Hair'
+  freq_hz: [1.2, 0.6]
+  damping: 0.4
+  gravity: 1.0
+  radius: 0.012
+  friction: 0.3
