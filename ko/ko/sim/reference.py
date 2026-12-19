@@ -463,3 +463,7 @@ POSES['legs_loose_bent'] = {'thigh_L_flex': 40, 'shin_L_flex': 55, 'foot_L_dorsi
 # shoulders round and lean to her right but the lower back stays over the hips, so the weight
 # stays back toward the fence (the full hunch_side trunk pitched her forward off her feet)
 POSES['hunch_side_light'] = {'spine_flex': -2, 'chest_flex': 6, 'spine_lat': -6, 'chest_lat': -4}
+# stylized cage KO (owner 2026-12-19 "falls a bit too fast, stylize it"): a first knee dip she
+# half catches before the full buckle; lead (left) knee deeper. Eyeballed.
+POSES['knees_dip_catch'] = {'thigh_L_flex': 40, 'shin_L_flex': 58, 'foot_L_dorsi': 14, 'thigh_L_abd': 8,
+                            'thigh_R_flex': 22, 'shin_R_flex': 44, 'foot_R_dorsi': 12, 'thigh_R_abd': 10}
