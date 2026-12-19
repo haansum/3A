@@ -451,13 +451,84 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
     if fc_:
         n_f = fist_layer(fc_, arm, pbs, neutral, events, extra)
         layers_used.append({'fists': n_f})
+    # tonic arm muscles (owner 2026-12-18 "consider the muscles that would contract in a posture
+    # like this"): arms flexed forward, rolled in, elbows locked, wrists flexed = anterior deltoid
+    # + clavicular pectoralis (flexion), pectoralis / latissimus / teres major / subscapularis
+    # (inward roll), triceps (lock), wrist and finger flexors (fists). The same drive recruits
+    # what the sim has no joint for: serratus anterior + pectoralis minor protract the shoulder
+    # blade and upper trapezius lifts it (the shoulder rides forward and up with the reach), and
+    # pronator teres / quadratus turn the forearm palm-down with the inward roll (the extensor
+    # posture's pronation). Driven by the sim's own arm tone, per side, so it builds, holds and
+    # drains with the muscles that make the posture. Amounts by eye.
+    sim_pre = {}                                      # sim-owned bone -> f(fi, Pp) -> rotation about its head
+    girdle = set()
+    ta_ = bcfg.get('tonic_arms')
+    if ta_:
+        ri = {'L': 2, 'R': 3}                         # REGIONS: neck trunk arm_L arm_R leg_L leg_R
+        lo_, hi_ = ta_.get('tone_lo', 0.7), ta_.get('tone_hi', 1.0)
+        fwd_a = (Carm @ Vector((0, -1, 0))).normalized()
+        up_a = (Carm @ Vector((0, 0, 1))).normalized()
+        pre_ = finger_prefix(neutral.keys())
+        rep_ = {}
+
+        def drive(side, fi):
+            u = (float(tone[fi, ri[side]]) - lo_) / max(hi_ - lo_, 1e-6)
+            u = min(1.0, max(0.0, u))
+            return u * u * (3 - 2 * u)
+
+        def toward(N, axis, want, lever):
+            """sign (+1/-1) of a rotation about `axis` that moves `lever` toward `want`"""
+            v2 = Matrix.Rotation(0.05, 3, axis) @ lever
+            return 1.0 if (v2 - lever).dot(want) > 0 else -1.0
+        fi_of = {float(t_): i_ for i_, t_ in enumerate(ft)}
+        for k_, side in enumerate(('L', 'R')):
+            sh = f'DEF-shoulder.{side}' if f'DEF-shoulder.{side}' in pbs else f'shoulder.{side}'
+            if sh in pbs and sh not in body_of and sh in neutral:
+                N = neutral[sh].to_3x3().normalized()
+                lever = (neutral[sh] @ Vector((0, arm.data.bones[sh].length, 0))) - neutral[sh].to_translation()
+                sp = toward(N, up_a, fwd_a, lever) * math.radians(ta_.get('protraction_deg', [12, 9])[k_])
+                se = toward(N, fwd_a, up_a, lever) * math.radians(ta_.get('elevation_deg', [8, 6])[k_])
+
+                def fg(tt, side=side, N=N, sp=sp, se=se):
+                    w_ = drive(side, fi_of.get(float(tt), 0))
+                    R = Matrix.Rotation(se * w_, 3, fwd_a) @ Matrix.Rotation(sp * w_, 3, up_a)
+                    return (N.inverted() @ R @ N).to_quaternion()
+                extra[sh] = fg
+                girdle.add(sh)
+                rep_[sh] = [round(math.degrees(sp), 1), round(math.degrees(se), 1)]
+            fa = next((b for b in (f'DEF-forearm.{side}.001', f'forearm.{side}.001') if b in pbs and b not in body_of), None)
+            hn = bone_of.get(f'hand_{side}')
+            th = f'{pre_}thumb.01.{side}'
+            if fa and hn in neutral and th in neutral and f'{pre_}f_index.01.{side}' in neutral:
+                Nf = neutral[fa].to_3x3().normalized()
+                d = Nf.col[1].normalized()                               # elbow -> wrist
+                wr = neutral[hn].to_translation()
+                a_ = (neutral[f'{pre_}f_middle.01.{side}'].to_translation() - wr).normalized()
+                b_ = (neutral[f'{pre_}f_index.01.{side}'].to_translation()
+                      - neutral[f'{pre_}f_pinky.01.{side}'].to_translation()).normalized()
+                palm = a_.cross(b_).normalized() * (1.0 if side == 'L' else -1.0)
+                # pronation carries the thumb toward the palm's side (palms forward -> to the thigh)
+                sg = toward(Nf, d, palm, neutral[th].to_translation() - wr)
+                ang = sg * math.radians(ta_.get('pronation_deg', [45, 35])[k_])
+                share = ta_.get('forearm_twist_share', 0.6)
+
+                def ff(tt, side=side, ang=ang, share=share):           # the forearm skin twists too
+                    return Quaternion((0, 1, 0), ang * share * drive(side, fi_of.get(float(tt), 0)))
+                extra[fa] = ff
+
+                def fp(fi, Pp, side=side, ang=ang):                    # the hand turns with the radius
+                    ax = Pp.to_3x3().col[1].normalized()
+                    return Matrix.Rotation(ang * drive(side, fi), 4, ax)
+                sim_pre[hn] = fp
+                rep_[hn] = round(math.degrees(ang), 1)
+        layers_used.append({'tonic_arms': rep_})
     for n_ in extra:
         pbs[n_].rotation_mode = 'QUATERNION'
         for c in pbs[n_].constraints:
             c.mute = True
 
     last_q = {}
-    err_deg, err_mm = 0.0, 0.0
+    err_deg, err_mm, girdle_mm = 0.0, 0.0, 0.0
     for fi in range(len(ft)):
         P = {}
         for b in order:
@@ -471,6 +542,9 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
                 des = Matrix.Translation(pw) @ Rw @ Matrix.Translation(-head_w[body_of[n]]) \
                     @ Wa @ neutral[n]
                 des = Wa_inv @ des
+                if n in sim_pre:                      # muscle layer on a sim-owned bone: about its head
+                    hd = des.to_translation()
+                    des = Matrix.Translation(hd) @ sim_pre[n](fi, Pp) @ Matrix.Translation(-hd) @ des
                 basis = (Pp @ Lrest[n]).inverted() @ des
                 q = basis.to_quaternion()
                 if n in last_q and last_q[n].dot(q) < 0:
@@ -490,7 +564,14 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
                 got = Wa @ P[n]
                 dq = (Wa @ des).to_quaternion().rotation_difference(got.to_quaternion())
                 err_deg = max(err_deg, math.degrees(dq.angle))
-                err_mm = max(err_mm, (got.to_translation() - pw).length * s * 1000)
+                e_mm = (got.to_translation() - pw).length * s * 1000
+                a_ = b.parent
+                while a_ is not None and a_.name not in girdle:
+                    a_ = a_.parent
+                if a_ is None:
+                    err_mm = max(err_mm, e_mm)
+                else:                                 # rides the shoulder blade on purpose
+                    girdle_mm = max(girdle_mm, e_mm)
             elif n in extra:
                 qd = extra[n](ft[fi])
                 B = basis0[n] @ qd.to_matrix().to_4x4()
@@ -659,6 +740,7 @@ def run(lock, char_dir, sim_dir, out_dir, fps=None):
     rep = {'action': act.name, 'frames': len(ft), 'fps': fps,
            'round_trip_max_rotation_error_deg': round(err_deg, 4),
            'round_trip_max_joint_position_error_mm': round(err_mm, 2),
+           'girdle_shift_max_mm': round(girdle_mm, 1),
            'face_shape_keys_driven': face_keys, 'directed_layers': layers_used,
            'not_baked_yet': ['fingers'] + ([] if hs_rep else ['spring-bone hair']) + ['soft tissue', 'cloth']}
     np.savez_compressed(os.path.join(out_dir, 'frames.npz'), t=ft, rope=rope, tone=tone, bodies=pos,

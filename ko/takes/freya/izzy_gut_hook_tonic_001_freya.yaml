@@ -22,3 +22,15 @@ overrides:
         - {after: head_impact, t: 0.03, rise: 0.08, hold: 1.6, fade: 3.0, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor, replace: true}
         - {after: head_impact, t: 0.03, rise: 0.10, hold: 1.6, fade: 3.0, regions: [trunk, neck], tone: 0.6, pose: curl_core, replace: true}
         - {after: head_impact, t: 0.35, rise: 0.35, hold: 0.5, fade: 2.6, regions: [leg_L, leg_R], tone: 1.0, pose: extensor_legs_scissor_rest, replace: true}
+      # co-contraction tremor (owner 2026-12-18 "consider the muscles that would contract"): at full
+      # drive triceps and biceps, deltoid and latissimus pull against each other; the arms shake
+      # finely with the drive (9.5 Hz at peak), slowing to 5.5 Hz and dying away as the posture
+      # drains. (The base take's `controller.tremor` sits outside `ko` and is never read.) By eye
+      tremor:
+        - {link: true, after: head_impact, regions: [arm_L, arm_R], hz_lo: 5.5, hz_hi: 9.5, amp_deg: 1.6, onset: 0.3}
+  # muscles the sim has no joint for (bake layer, driven by the sim's arm tone per side):
+  # serratus anterior / pectoralis minor / upper trapezius carry the shoulder blade forward and up
+  # with the reach; pronator teres / quadratus turn the forearms palm-down with the inward roll
+  bake:
+    tonic_arms: {tone_lo: 0.7, tone_hi: 1.0, protraction_deg: [12, 9], elevation_deg: [8, 6],
+                 pronation_deg: [45, 35], forearm_twist_share: 0.6}
