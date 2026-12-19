@@ -445,3 +445,21 @@ POSES['extensor_legs_scissor'] = {'thigh_L_flex': 15, 'shin_L_flex': 8, 'foot_L_
 # 0.35 s later the crossed leg settles onto the right shin (ankles crossed +4..5 cm, ~18 deg between
 # the legs); the lift-over itself peaks at 0.48 m for ~0.7 s (critic foot_high, accepted: it is the cross)
 POSES['extensor_legs_scissor_rest'] = dict(POSES['extensor_legs_scissor'], thigh_L_flex=-4, thigh_L_abd=-8)
+
+# cage KO (2026-12-19, reference stills via the anitool channel, rules R1-R8). Eyeballed.
+# arms let go and drift out from the body (R5): loose, elbows soft, hands away from the hips
+POSES['arms_flare_limp'] = {'upper_arm_L_abd': -48, 'upper_arm_L_flex': 14, 'forearm_L_flex': 28, 'hand_L_flex': 20,
+                            'upper_arm_R_abd': -42, 'upper_arm_R_flex': 8, 'forearm_R_flex': 36, 'hand_R_flex': 25}
+# knee-dominant buckle (R2): knees fold deep, hips go down and back, shins stay near upright so
+# the feet stay flat and barely slide; lead (left) leg deeper
+POSES['buckle_down_back'] = {'thigh_L_flex': 88, 'shin_L_flex': 100, 'foot_L_dorsi': 14, 'thigh_L_abd': 8,
+                             'thigh_R_flex': 70, 'shin_R_flex': 80, 'foot_R_dorsi': 10, 'thigh_R_abd': 10}
+# hunched forward and to her right after the hook from her left (R1 impact still)
+POSES['hunch_side'] = {'spine_flex': 16, 'chest_flex': 14, 'spine_lat': -8, 'chest_lat': -6,
+                       'neck_flex': 30, 'head_flex': 10, 'neck_lat': -12, 'neck_twist': -14}
+# passive legs once she rolls back (R7): knees bent, feet relaxed and pointed, nothing braced
+POSES['legs_loose_bent'] = {'thigh_L_flex': 40, 'shin_L_flex': 55, 'foot_L_dorsi': -30, 'thigh_L_abd': 10,
+                            'thigh_R_flex': 30, 'shin_R_flex': 45, 'foot_R_dorsi': -28, 'thigh_R_abd': 12}
+# shoulders round and lean to her right but the lower back stays over the hips, so the weight
+# stays back toward the fence (the full hunch_side trunk pitched her forward off her feet)
+POSES['hunch_side_light'] = {'spine_flex': -2, 'chest_flex': 6, 'spine_lat': -6, 'chest_lat': -4}

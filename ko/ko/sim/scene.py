@@ -64,6 +64,15 @@ def build(body_frag, arena, dt=0.002):
                     f'<spatial name="sp{i}_{k}" stiffness="{p["spacer_k"]}" '
                     f'damping="{p["spacer_damp"]}" springlength="{hs[i + 1] - hs[i]}">'
                     f'<site site="rope{i}_s{k}"/><site site="rope{i + 1}_s{k}"/></spatial>')
+    cg = arena.get('cage')
+    if cg and arena.get('rope_y') is not None:
+        # cage fence (2026-12-19, cage-KO rules R4): a rigid vertical wall on the simulated side,
+        # replacing the ropes there. Chain link over posts is stiff next to a body, so one box;
+        # its friction sets how readily a back slides down it. Values ASSUMED, not measured.
+        th, h, w = float(cg.get('thickness', 0.05)), float(cg.get('height', 1.8)), float(cg.get('span', 8.0))
+        world.append(f'<geom name="cage" type="box" pos="0 {arena["rope_y"] - th / 2} {h / 2}" '
+                     f'size="{w / 2} {th / 2} {h / 2}" friction="{cg.get("friction", 0.5)}" contype="2" '
+                     f'conaffinity="1" {cg.get("contact", ROPE_DEFAULT["contact"])} rgba=".2 .2 .2 1"/>')
     fr = arena.get('canvas_friction', 0.9)
     # contact stiffness: default unchanged (golden takes); an arena can stiffen it so impacts
     # sink less into the canvas (owner 2026-11-13: watch for clipping with the ground)

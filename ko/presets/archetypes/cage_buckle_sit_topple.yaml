@@ -1,0 +1,98 @@
+# Cage KO: buckle, seated follow-up, topple (2026-12-19). Drafted from seven stills of a real cage
+# KO (owner, via the anitool channel); timing is ESTIMATED from poses, the stills carry none.
+# Rules:
+#  R1 tone goes neck first, then arms, then knees; the buckle starts ~0.1-0.25 s after contact
+#  R2 knee-dominant buckle: hips drop down and back, feet stay flat and barely slide; no timber fall
+#  R3 head lags the trunk throughout (limp neck); gaze never tracks the attacker
+#  R4 the cage is a backstop: her back meets it and she slides down it to sitting
+#  R5 arms limp, drifting out from the body; one hand reaches the mat as a light post, no braced catch
+#  R6 no protective actions: hands never come up to the face, no tuck, no attempt to rise
+#  R7 the topple pivots at the hips: trunk goes back, legs rise passively, feet relaxed and pointed
+#  R8 face: mouth shut at each contact, then slack jaw and half-closed eyes
+# Checked by the outcome gate `cage_buckle_sit_topple` (ko/qa/gates.py) where a rule is measurable.
+# Every pose, tone and timing below is set by eye.
+name: cage_buckle_sit_topple
+sim:
+  dt: 0.0015
+  duration: 8.0
+  settle: 0.6
+  yaw_deg: 180            # her back to the simulated fence (R4)
+  # R4/R7: once she is down her hips and legs slide out on the canvas, so she slides down the fence
+  # and her trunk can go back (a fence square behind her otherwise held the trunk upright for good)
+  slide: {after: down, t: 0.05, ramp: 0.4, friction: 0.06,
+          segments: [pelvis, thigh_L, thigh_R, shin_L, shin_R, foot_L, foot_R]}
+  self_pairs: [[chest, forearm_L], [chest, forearm_R], [chest, hand_L], [chest, hand_R],
+               [bust_L, upper_arm_L], [bust_L, upper_arm_R], [bust_R, upper_arm_L], [bust_R, upper_arm_R],
+               [bust_L, forearm_R], [bust_R, forearm_L], [bust_L, hand_R], [bust_R, hand_L]]
+bake:
+  fists: {stance: 1.0, relaxed: 0.2, release: 0.2}
+  # R8 (character face keys; mouth shut at each contact, owner rule)
+  face_timeline:
+    - {at: start, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.1}}
+    - {at: hook, dt: -0.04, keys: {eyebrows_down: 0.3, eyebrows_anger: 0.2, mouth_clench: 0.3}}
+    - {at: hook, dt: 0.0, keys: {mouth_clench: 0.4, mouth_slide_L: 0.5, eye_half_close_L: 0.6, eye_half_close_R: 0.3, eyebrows_sad: 0.3}}   # contact: shut, cheek pushed
+    - {at: hook, dt: 0.25, keys: &slack {mouth_A: 0.45, mouth_sad: 0.3, eye_half_close_L: 0.55, eye_half_close_R: 0.45, eye_r_look_up: 0.6, eye_l_look_up: 0.6, eyebrows_up: 0.15}}
+    - {at: straight, dt: -0.08, keys: *slack}
+    - {at: straight, dt: -0.01, keys: {mouth_clench: 0.3, eye_half_close_L: 0.55, eye_half_close_R: 0.45, eye_r_look_up: 0.6, eye_l_look_up: 0.6}}   # contact: shut
+    - {at: straight, dt: 0.25, keys: &out {mouth_A: 0.5, mouth_O: 0.2, mouth_sad: 0.3, eye_half_close_L: 0.6, eye_half_close_R: 0.55, eye_r_look_up: 0.8, eye_l_look_up: 0.8}}
+    - {at: straight, dt: 6.0, keys: *out}
+motion:
+  assist_cap: 0.15
+  reference:
+    type: procedural
+    keys:
+      - {t: 0.0, pose: stance, advance: 0.0}
+      - {t: 1.5, pose: stance, advance: 0.0}
+strikes:
+  # lead hook from her left onto the left jaw at the fence: turns the head to her right, a little back
+  - {name: hook, t: 0.6, body: head, impulse: 10.0, duration: 0.012, dir: [1.0, -1.0, 0.1], frame: world,
+     offset: [0.05, -0.07, -0.06], ko: true, ko_delay: 0.01, prop: glove}
+  # seated follow-up straight to the face (R3/R8: the head turns with it); after she is down
+  - {name: straight, after: down, t: 0.7, body: head, impulse: 8.0, duration: 0.012, dir: [0.3, -1.0, -0.15],
+     frame: world, offset: [0.03, -0.08, -0.02], ko: false, prop: glove}
+controller:
+  track_hz: 3.0
+  zeta: 1.0
+  # R1 order: neck lets go at once, arms next, knees last
+  consciousness:
+    driver: strike
+    ramp: 0.6
+    target: follow
+    assist: cut
+    t_relax: 0.5
+    curves:
+      neck: [[0.0, 0.0], [0.97, 0.0], [1.0, 1.0]]
+      arms: [[0.0, 0.0], [0.8, 0.05], [1.0, 1.0]]
+      trunk: [[0.0, 0.0], [0.6, 0.2], [1.0, 1.0]]
+      legs: [[0.0, 0.0], [0.4, 0.25], [0.7, 0.8], [1.0, 1.0]]
+  breath: {period: 4.0, amp_deg: 2.0}
+  ko:
+    tier: shaped
+    off_ramp: 0.04
+    residual: {neck: 0.06, trunk: 0.08, arm: 0.03, leg: 0.04}
+    activation: {tau_up: 0.08, tau_down: 0.06}
+    target_filter: {hz: 6.0, zeta: 1.0}
+    tone_wander: {sigma: 0.10, tau: 0.6}
+    phases:
+      # impact: head drops and turns away, trunk hunches forward and to her right
+      - {t: 0.02, rise: 0.08, hold: 0.6, fade: 0.4, regions: [neck], tone: 0.3, pose: hunch_side, replace: true, jitter: 0.08}
+      - {t: 0.04, rise: 0.1, hold: 0.5, fade: 0.4, regions: [trunk], tone: 0.45, pose: hunch_side_light, replace: true, jitter: 0.06}
+      # arms drop (rear hand to the thigh), then drift out
+      - {t: 0.06, rise: 0.1, hold: 0.25, fade: 0.2, regions: [arm_L, arm_R], tone: 0.3, pose: arms_drop, stagger: {arm_R: 0.05}, jitter: 0.1}
+      - {t: 0.35, rise: 0.3, hold: 2.5, fade: 1.0, regions: [arm_L, arm_R], tone: 0.15, pose: arms_flare_limp, replace: true, stagger: {arm_R: 0.1}, jitter: 0.1}
+      # buckle: ~0.14 s after contact the knees fold, hips down and back into the fence
+      - {t: 0.14, rise: 0.12, hold: 0.7, fade: 0.5, regions: [leg_L, leg_R], tone: 0.45, pose: buckle_down_back, replace: true, stagger: {leg_R: 0.04}, jitter: 0.06}
+      # seated against the fence: legs fold loosely, trunk barely held
+      - {after: down, t: 0.0, rise: 0.3, hold: 4.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.15, pose: sit_slump_legs, replace: true, jitter: 0.05}
+      # trunk settles back against the fence (not curled forward): its lean is what slides the hips out
+      - {after: down, t: 0.0, rise: 0.2, hold: 6.0, fade: 1.0, regions: [trunk], tone: 0.1, pose: trunk_throw_back, replace: true, jitter: 0.05}
+      # topple after the straight: nothing held, legs loose and bent, feet relaxed
+      - {after: straight, t: 0.05, rise: 0.15, hold: 6.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.08, pose: legs_loose_bent, replace: true, jitter: 0.05}
+      # R7 in a cage: square to the fence there is no room to fall straight back (the fence held her
+      # seated and wedged her head, sims 2026-12-19), so the trunk goes back and to her right, along
+      # the fence, nearly limp (as the ropes take izzy_ropes_tonic_prop_001); once the head is down
+      # trunk and head roll a little face-up
+      - {after: straight, t: 0.05, rise: 0.5, hold: 6.0, fade: 1.0, regions: [trunk, neck], tone: 0.06, pose: topple_side_R, replace: true, jitter: 0.04}
+      - {after: head_impact, t: 0.1, rise: 0.8, hold: 6.0, fade: 1.0, regions: [trunk, neck], tone: 0.15, pose: side_lie_open, replace: true, jitter: 0.03}
+outcome:
+  name: cage_buckle_sit_topple

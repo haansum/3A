@@ -74,6 +74,37 @@ def _mask(names, pred):
     return np.array([pred(n) for n in names])
 
 
+def cage_rules(m, oc=None):
+    """Outcome cage_buckle_sit_topple (2026-12-19): the measurable cage-KO rules R1-R7 from the
+    owner's reference stills. m: precomputed series (see check()). Every limit is an ESTIMATE from
+    stills (no timing in them) or set by eye; R7 is adapted to a fence square behind her (she slides
+    down it and reclines rather than falling flat back). Returns (ok, values, limits)."""
+    oc = oc or {}
+    lim = {'buckle_delay_s': oc.get('buckle_delay_s', [0.08, 0.40]),
+           'knee_minus_hip_gain_deg': oc.get('knee_minus_hip_gain_deg', 0.0),
+           'foot_travel_during_buckle_m': oc.get('foot_travel_m', 0.15),
+           'trunk_tilt_at_down_deg': oc.get('trunk_tilt_at_down_deg', 45.0),
+           'cage_contact_before_followup': True,
+           'hand_post_max_bw': oc.get('hand_post_max_bw', 0.25),
+           'hand_above_shoulder_s': oc.get('hand_above_shoulder_s', 0.0),
+           'trunk_recline_end_up_z': oc.get('trunk_recline_end_up_z', 0.75),
+           'hips_slide_out_m': oc.get('hips_slide_out_m', 0.08)}
+    v = {'events_in_order': bool(m['events_in_order'])}
+    if not v['events_in_order']:
+        return False, v, lim
+    v.update({k: m[k] for k in lim})
+    ok = (lim['buckle_delay_s'][0] <= v['buckle_delay_s'] <= lim['buckle_delay_s'][1]
+          and v['knee_minus_hip_gain_deg'] > lim['knee_minus_hip_gain_deg']
+          and v['foot_travel_during_buckle_m'] <= lim['foot_travel_during_buckle_m']
+          and v['trunk_tilt_at_down_deg'] <= lim['trunk_tilt_at_down_deg']
+          and v['cage_contact_before_followup']
+          and v['hand_post_max_bw'] <= lim['hand_post_max_bw']
+          and v['hand_above_shoulder_s'] <= lim['hand_above_shoulder_s']
+          and v['trunk_recline_end_up_z'] <= lim['trunk_recline_end_up_z']
+          and v['hips_slide_out_m'] >= lim['hips_slide_out_m'])
+    return bool(ok), v, lim
+
+
 def check(sim_path, lock):
     z = np.load(sim_path, allow_pickle=False)
     t, dt = z['t'], float(z['dt'])
@@ -273,6 +304,59 @@ def check(sim_path, lock):
              'standing_trunk_slump_deg': '8..30 (slight)', 'trunk_tips_backward': '>=0.3',
              'tone': 'standing < after head impact < after follow-up',
              'ankle_gap_after_followup_m': '<=0.02 (crossed)', 'max_foot_height_after_followup_m': '<=0.30', 'face_up_at_rest': '>=0.5'})
+
+    if oc.get('name') == 'cage_buckle_sit_topple':
+        ev = json.loads(str(z['events']))
+        jn = [str(n) for n in z['joint_names']]
+        is_cage = _mask(gn, lambda n: n == 'cage')
+        mm = {'events_in_order': t_ko >= 0 and 'down' in ev and 'straight' in ev and t_ko < ev['down'] < ev['straight']}
+        if mm['events_in_order']:
+            ik0, idn, ist = int(t_ko / dt), int(ev['down'] / dt), int(ev['straight'] / dt)
+            knee = np.degrees(q[:, [jn.index('shin_L_flex'), jn.index('shin_R_flex')]]).mean(axis=1)
+            hip = np.degrees(q[:, [jn.index('thigh_L_flex'), jn.index('thigh_R_flex')]]).mean(axis=1)
+            pz = z['xpos'][:, bn.index('pelvis'), 2]
+            ib = ik0 + int(np.argmax(knee[ik0:] > knee[ik0] + 15.0))     # buckle onset (R1)
+            i20 = ik0 + int(np.argmax(pz[ik0:] < pz[ik0] - 0.2))        # pelvis 20 cm down (R2)
+            fx = z['xpos'][ik0:idn + 1][:, [bn.index('foot_L'), bn.index('foot_R')], :2]
+            w, x, y, zz = z['xquat'][idn, bn.index('chest')]
+            up_dn = 1 - 2 * (x * x + y * y)
+            w, x, y, zz = z['xquat'][-1, bn.index('chest')]
+            up_end = 1 - 2 * (x * x + y * y)
+            b_cage = (is_cage[g1] & is_body[g2]) | (is_cage[g2] & is_body[g1])
+            cc = cs[b_cage & torso[np.where(is_cage[g1], g2, g1)] & (cf > 0.02 * W)]
+            hands = _mask(gn, lambda n: n in ('g_hand_L', 'g_hand_R'))
+            hm = b_can & (hands[g1] | hands[g2])
+            hl = np.zeros(len(t))
+            np.add.at(hl, cs[hm], cf[hm])
+            i_end = min(ist + int(1.5 / dt), len(t) - 1)
+            # R6 hands raised toward the face: measured along her trunk's up axis, not world z
+            # (lying on her back a hand resting on her hip is above the shoulder in world z)
+            qc = z['xquat'][:, bn.index('chest')]
+            upv = np.stack([2 * (qc[:, 1] * qc[:, 3] + qc[:, 2] * qc[:, 0]), 2 * (qc[:, 2] * qc[:, 3] - qc[:, 1] * qc[:, 0]),
+                            1 - 2 * (qc[:, 1] ** 2 + qc[:, 2] ** 2)], 1)
+            hp = z['xpos'][:, [bn.index('hand_L'), bn.index('hand_R')]]
+            sp = z['xpos'][:, [bn.index('upper_arm_L'), bn.index('upper_arm_R')]]
+            hz = np.einsum('tkc,tc->tk', hp - sp, upv)
+            sz = np.zeros_like(hz)
+            i6 = ik0 + int(0.2 / dt)
+            fy = -float(lock['arena'].get('rope_distance', 0.0))
+            mm.update({
+                'buckle_delay_s': round(float((ib - ik0) * dt), 3),
+                'knee_minus_hip_gain_deg': round(float((knee[i20] - knee[ik0]) - (hip[i20] - hip[ik0])), 1),
+                'foot_travel_during_buckle_m': round(float(np.linalg.norm(fx - fx[0], axis=2).max()), 3),
+                'trunk_tilt_at_down_deg': round(float(np.degrees(np.arccos(np.clip(up_dn, -1, 1)))), 1),
+                'cage_contact_before_followup': bool(len(cc) and cc.min() < ist),
+                # sustained load (100 ms mean): a landing hand's one-step impact spike is not a brace
+                'hand_post_max_bw': round(float(np.convolve(hl, np.ones(max(1, int(0.1 / dt))) / max(1, int(0.1 / dt)),
+                                                            'same')[idn:i_end].max() / W), 3),
+                'hand_above_shoulder_s': round(float(((hz[i6:] > sz[i6:] + 0.10).any(axis=1)).sum() * dt), 3),
+                'trunk_recline_end_up_z': round(float(up_end), 2),
+                'hips_slide_out_m': round(float(abs(z['xpos'][-1, bn.index('pelvis'), 1] - fy)
+                                                - abs(z['xpos'][ist, bn.index('pelvis'), 1] - fy)), 3)})
+            # R3 (head lags the trunk): reported, not gated
+            hd = z['xpos'][:, bn.index('head')] - z['xpos'][:, bn.index('chest')]
+            rep['metrics']['head_chest_offset_change_after_ko_m'] = round(float(np.linalg.norm(hd[ik0 + int(0.15 / dt)] - hd[ik0])), 3)
+        add(1, 'outcome_cage_buckle_sit_topple', *cage_rules(mm, oc))
 
     # the owner's beat sheet for this take, when there is one (takes/beats/<take>.yaml or the
     # take's `sheet:` key): checked in addition to any archetype outcome (2026-11-17)

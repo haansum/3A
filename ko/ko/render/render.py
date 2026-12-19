@@ -151,6 +151,73 @@ def load_scene_arena(a, root, coll):
     return []
 
 
+def fence_mat(name, pitch=0.05, wire=0.08):
+    """Chain-link fence: diamond mesh (pitch m, wire as a fraction of the pitch), see-through between
+    the wires. Panel-local X along the fence, Z up (Object coordinates, metres)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    N = nt.nodes
+    L = nt.links
+    bsdf = N['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (0.12, 0.12, 0.13, 1)
+    bsdf.inputs['Metallic'].default_value = 0.8
+    bsdf.inputs['Roughness'].default_value = 0.45
+    tc = N.new('ShaderNodeTexCoord')
+    sep = N.new('ShaderNodeSeparateXYZ')
+    L.new(tc.outputs['Object'], sep.inputs[0])
+
+    def op(o, a, b=None, v=None):
+        n = N.new('ShaderNodeMath')
+        n.operation = o
+        L.new(a, n.inputs[0])
+        if b is not None:
+            L.new(b, n.inputs[1])
+        elif v is not None:
+            n.inputs[1].default_value = v
+        return n.outputs[0]
+    lines = []
+    for sgn in ('ADD', 'SUBTRACT'):          # the two diagonal wire families
+        u = op('MULTIPLY', op(sgn, sep.outputs['X'], sep.outputs['Z']), v=1.0 / pitch)
+        f = op('FRACT', u)
+        d = op('ABSOLUTE', op('SUBTRACT', f, v=0.5))     # 0.5 on a wire, 0 mid-cell
+        lines.append(op('GREATER_THAN', d, v=0.5 - wire / 2))
+    mask = op('MAXIMUM', lines[0], lines[1])
+    tr = N.new('ShaderNodeBsdfTransparent')
+    mix = N.new('ShaderNodeMixShader')
+    L.new(mask, mix.inputs['Fac'])
+    L.new(tr.outputs[0], mix.inputs[1])
+    L.new(bsdf.outputs[0], mix.inputs[2])
+    L.new(mix.outputs[0], N['Material Output'].inputs['Surface'])
+    return m
+
+
+def build_cage(cg, x0, x1, y0, y1, root, coll):
+    """Cage on all four sides (square stand-in for an octagon): chain-link panels, padded posts,
+    padded top rail. The simulated wall (ko/sim/scene.py) is the y0 side."""
+    h = float(cg.get('height', 1.8))
+    m_f = fence_mat('KO_fence', cg.get('pitch', 0.05))
+    m_pad = mat('KO_cage_pad', (0.02, 0.02, 0.025), 0.55)
+    sides = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    for (ax, ay), (bx, by) in sides:
+        Lh = math.hypot(bx - ax, by - ay)
+        me = bpy.data.meshes.new('fence')
+        me.from_pydata([(0, 0, 0), (Lh, 0, 0), (Lh, 0, h), (0, 0, h)], [], [(0, 1, 2, 3)])
+        me.materials.append(m_f)
+        ob = bpy.data.objects.new('fence', me)
+        ob.location = (ax, ay, 0)
+        ob.rotation_euler = (0, 0, math.atan2(by - ay, bx - ax))
+        add(ob, root, coll)
+        ang = math.atan2(by - ay, bx - ax)
+        rail = box('cage_rail', (Lh, 0.12, 0.12), ((ax + bx) / 2, (ay + by) / 2, h + 0.06), m_pad, root, coll)
+        rail.rotation_euler = (0, 0, ang)
+        n = max(1, int(round(Lh / 2.0)))
+        for k in range(n):
+            f = k / n
+            box('cage_post', (0.14, 0.14, h + 0.12), (ax + (bx - ax) * f, ay + (by - ay) * f, (h + 0.12) / 2),
+                m_pad, root, coll)
+
+
 def build_arena(lock, fr, root, coll):
     a = lock['arena']
     if a.get('scene'):
@@ -168,6 +235,9 @@ def build_arena(lock, fr, root, coll):
     box('canvas', (RING + 1.2, RING + 1.2, 0.2), (0, (y0 + y1) / 2, -0.1), m_canvas, root, coll)
     box('apron', (RING + 1.3, RING + 1.3, 0.9), (0, (y0 + y1) / 2, -0.66), m_apron, root, coll)
     box('floor', (60, 60, 0.1), (0, 0, -1.15), m_floor, root, coll)
+    if a.get('cage'):
+        build_cage(a['cage'], x0, x1, y0, y1, root, coll)
+        return []
     for cx in (x0, x1):
         for cy in (y0, y1):
             box('post', (0.12, 0.12, 1.55), (cx - 0.12 * np.sign(-cx), cy - 0.12 * np.sign(-cy), 0.775),

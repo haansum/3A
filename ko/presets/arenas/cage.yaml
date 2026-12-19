@@ -1,0 +1,19 @@
+# Cage (2026-12-19, cage-KO reference rules R4): chain-link fence on all four sides in the render
+# (square stand-in for an octagon); the side she starts nearest is simulated as a rigid wall.
+# Every number is ASSUMED, not measured from a real cage.
+name: cage
+canvas_friction: 0.9
+rope_distance: 0.6      # m from her start position to the simulated fence
+ring_size: 6.0
+simulate_ropes: false
+cage:
+  height: 1.8           # m, fence top
+  thickness: 0.05
+  span: 6.0
+  friction: 0.45        # skin and shorts on chain link: low enough that a back slides down it
+  pitch: 0.05           # m, chain-link diamond (render only)
+rope:                   # unused with a cage; kept because shared code reads the keys
+  span: 6.0
+  heights: [0.46, 0.76, 1.07, 1.37]
+canvas_solref: '0.003 1'
+canvas_solimp: '0.97 0.995 0.001'

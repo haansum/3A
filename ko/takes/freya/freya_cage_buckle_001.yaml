@@ -1,0 +1,12 @@
+# Cage KO on Freya (2026-12-19): seven stills of a real women's MMA cage KO, sent by the owner via
+# the anitool channel, turned into rules R1-R8 (presets/archetypes/cage_buckle_sit_topple.yaml).
+# Impact at the fence, knees buckle, slides down the fence to sitting, a follow-up straight,
+# topples back with the legs lifting. Reference stills stay local (not in git).
+character: freya_fight
+arena: cage
+archetype: cage_buckle_sit_topple
+seed: 1
+overrides:
+  arena: {rope_distance: 0.25}
+quality: draft
+shots: [live]
