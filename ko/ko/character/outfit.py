@@ -291,6 +291,13 @@ def fit(arm, body, joints_w, cfg, coll, owner):
         nb[ed[bad[ed[:, 1]], 0]] = True
         nb[ed[bad[ed[:, 0]], 1]] = True
         inner &= ~nb
+    # the cover groups must be covered (gate above), so their skin never needs to render: masked
+    # outright, so a garment that spans them smoothly (a compression bra over the nipples,
+    # 2026-12-18) cannot have them print or poke through
+    if want and total and covered / total >= cfg.get('min_coverage', 0.98):
+        for vtx in body.data.vertices:
+            if any(e.group in want and e.weight > 0.5 for e in vtx.groups):
+                inner[vtx.index] = True
     vg = body.vertex_groups.new(name='KO_under_garment')
     vg.add([int(i) for i in np.nonzero(inner)[0]], 1.0, 'REPLACE')
     mk = body.modifiers.new('KO_under_garment', 'MASK')

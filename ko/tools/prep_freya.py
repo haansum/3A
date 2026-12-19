@@ -90,7 +90,7 @@ def boundary_loops(bm):
     return loops
 
 
-def cut_garment(src, sel, name, smooth_bust, trim, rgb, outline):
+def cut_garment(src, sel, name, smooth_bust, trim, rgb, outline, ignore=None):
     """copy of the (shape-mixed) body keeping faces whose verts are all in `sel`; holes under
     20 cm round bridged; biggest piece kept; edge relaxed; fabric smoothed over skin detail and
     set 2.5 mm off it (the bust on a smoothed skin so it spans the cleavage, as a compression
@@ -181,47 +181,67 @@ def cut_garment(src, sel, name, smooth_bust, trim, rgb, outline):
             settle(v, 0.0012)
     # nearest-point settling can latch onto interior anatomy (these rigs carry it), leaving
     # fabric up to 1 cm under the visible skin, which then shows through (render 2026-12-16,
-    # upper bust). Final pass: along the fabric normal, nothing of the skin may lie outside it,
-    # measured from 2 cm out inward so the first hit is the outermost skin
-    for _ in range(3):
-        bm.normal_update()
-        moved = 0
-        for v in bm.verts:
-            p = M @ v.co
-            n = (M.to_3x3() @ v.normal).normalized()
-            if n.length < 0.5:
-                continue
-            loc = tree.ray_cast(p + n * 0.02, -n, 0.02 + 0.004)[0]
-            if loc is not None and (loc - p).dot(n) > -0.0008:
-                v.co = inv @ (loc + n * 0.0008)
-                moved += 1
-        if not moved:
-            break
-    # ...and from the skin's side: where the fabric spans a hollow (the cleavage) its faces cut
-    # the slopes between fabric vertices; skin found outside a face pushes that face's corners
+    # upper bust). hold_out: along the fabric normal nothing of the skin may lie outside it
+    # (measured from 2 cm out inward, so the first hit is the outermost skin), then from the
+    # skin's side: where the fabric spans a hollow (the cleavage) its faces cut the slopes
+    # between fabric vertices, and skin found outside a face pushes that face's corners.
+    # `ignore` skin (nipples, 2026-12-18) is left out: it is masked from render under the bra, so
+    # the fabric spans it smoothly instead of tenting over it
+    keep = np.ones(len(co), bool) if ignore is None else ~ignore
+    tree_h = BVHTree.FromPolygons([Vector(c) for c in co], [p for p in polys if all(keep[k] for k in p)])
     sn = np.array([(src.matrix_world.to_3x3() @ v.normal).normalized()[:] for v in me.vertices])
     near = grow(sel, ed, 3)
-    skin = np.nonzero(exterior(co, tree, np.nonzero(near)[0]))[0]      # no interior anatomy
-    for _ in range(6):
-        bm.faces.ensure_lookup_table()
-        bt = BVHTree.FromBMesh(bm)
-        bm.normal_update()
-        push = {}
-        for i in skin:
-            p, n = Vector(co[i]), Vector(sn[i])
-            hit = bt.ray_cast(inv @ (p - n * 1e-4), inv.to_3x3() @ -n, 0.012)
-            if hit[0] is None or bt.ray_cast(inv @ (p + n * 1e-4), inv.to_3x3() @ n, 0.012)[0] is not None:
-                continue
-            f = bm.faces[hit[2]]
-            fn = (M.to_3x3() @ f.normal).normalized()
-            d = (p - M @ hit[0]).dot(fn) + 0.0008
-            if d > 0:
-                for v in f.verts:
-                    push[v] = max(push.get(v, 0.0), d)
-        if not push:
-            break
-        for v, d in push.items():
-            v.co = inv @ (M @ v.co + (M.to_3x3() @ v.normal).normalized() * d)
+    skin = np.nonzero(exterior(co, tree, np.nonzero(near)[0]) & keep)[0]      # no interior anatomy
+
+    def hold_out(verts=None):
+        for _ in range(3):
+            bm.normal_update()
+            moved = 0
+            for v in (verts if verts is not None else bm.verts):
+                p = M @ v.co
+                n = (M.to_3x3() @ v.normal).normalized()
+                if n.length < 0.5:
+                    continue
+                loc = tree_h.ray_cast(p + n * 0.02, -n, 0.02 + 0.004)[0]
+                if loc is not None and (loc - p).dot(n) > -0.0008:
+                    v.co = inv @ (loc + n * 0.0008)
+                    moved += 1
+            if not moved:
+                break
+        for _ in range(6):
+            bm.faces.ensure_lookup_table()
+            bt = BVHTree.FromBMesh(bm)
+            bm.normal_update()
+            push = {}
+            for i in skin:
+                p, n = Vector(co[i]), Vector(sn[i])
+                hit = bt.ray_cast(inv @ (p - n * 1e-4), inv.to_3x3() @ -n, 0.012)
+                if hit[0] is None or bt.ray_cast(inv @ (p + n * 1e-4), inv.to_3x3() @ n, 0.012)[0] is not None:
+                    continue
+                f = bm.faces[hit[2]]
+                fn = (M.to_3x3() @ f.normal).normalized()
+                d = (p - M @ hit[0]).dot(fn) + 0.0008
+                if d > 0:
+                    for v in f.verts:
+                        push[v] = max(push.get(v, 0.0), d)
+            if not push:
+                break
+            for v, d in push.items():
+                v.co = inv @ (M @ v.co + (M.to_3x3() @ v.normal).normalized() * d)
+    hold_out()
+    if smooth_bust:
+        # compression dome (2026-12-18): the fabric within 4.5 cm of each nipple smoothed taut,
+        # held out of the skin each pass; with the nipples ignored nothing pins a point into it
+        # (the whole cup smoothed pulled the cleavage span into the skin)
+        cen = [co[ignore & (np.sign(co[:, 0]) == sg_)].mean(0) for sg_ in (1.0, -1.0)
+               if ignore is not None and (ignore & (np.sign(co[:, 0]) == sg_)).any()]
+        cup = [v for v in bm.verts if not v.is_boundary and
+               any(np.linalg.norm(np.array((M @ v.co)[:]) - c_) < 0.045 for c_ in cen)]
+        for _ in range(12):
+            new = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in cup}
+            for v, c in new.items():
+                v.co = 0.5 * v.co + 0.5 * c
+            hold_out()
     bm.to_mesh(ob.data)
     bm.free()
     me2 = ob.data
@@ -396,7 +416,8 @@ def main():
     sel_sh &= ext
     outline = bpy.data.materials.get('OH_Outline_Material')
     black, red = (0.010, 0.010, 0.012), (0.42, 0.012, 0.018)
-    bra, nb_ = cut_garment(src, sel_bra, 'KO Bra', True, ('below', zb + 0.025), (black, red), outline)
+    bra, nb_ = cut_garment(src, sel_bra, 'KO Bra', True, ('below', zb + 0.025), (black, red), outline,
+                          ignore=nip)
     sh, ns_ = cut_garment(src, sel_sh, 'KO Shorts', False, ('above', zw - 0.03), (black, red), outline)
     bpy.data.objects.remove(src, do_unlink=True)
     for o in (bra, sh):
