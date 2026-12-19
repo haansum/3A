@@ -271,6 +271,63 @@ def main():
         kb = body.data.shape_keys.key_blocks.get(kn) if body.data.shape_keys else None
         if kb is not None:
             kb.value = 0.0
+    # compression (2026-12-18: the base mesh's nipples still printed through the bra with their
+    # keys off): a compression bra flattens that tissue, so the body gets a 'KO compression' key
+    # that presses the outer nipple skin onto a smooth surface fitted (quadratic) to the ring of
+    # skin around it, and the bra is cut over that surface. Inward only, at most 12 mm
+    tmp = body.copy()
+    tmp.data = body.data.copy()
+    body.users_collection[0].objects.link(tmp)
+    if tmp.data.shape_keys and tmp.data.shape_keys.animation_data:
+        for d in list(tmp.data.shape_keys.animation_data.drivers):
+            tmp.data.shape_keys.animation_data.drivers.remove(d)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = tmp
+    tmp.select_set(True)
+    bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+    tmp.data.update()
+    mix = np.array([v.co[:] for v in tmp.data.vertices])
+    nrm = np.array([v.normal[:] for v in tmp.data.vertices])
+    ed_c, nb_c = neighbours(tmp.data)
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    nipw = groups_w(body, named('Nipple', 'Nipple.001'))
+    tree_c = BVHTree.FromPolygons([Vector(c) for c in mix], [tuple(p.vertices) for p in body.data.polygons])
+    cand = np.nonzero(grow(nipw > 0, ed_c, 2))[0]
+    ext_c = exterior(mix, tree_c, cand)               # the nipple groups carry interior geometry
+    dlt = np.zeros_like(mix)
+    ids = []
+    for sgn_ in (1.0, -1.0):                          # one breast at a time
+        core = ext_c & (np.sign(mix[:, 0]) == sgn_)
+        if core.sum() < 5:
+            continue
+        ring = grow(core, ed_c, 6) & ~grow(core, ed_c, 2)
+        ring &= exterior(mix, tree_c, np.nonzero(ring)[0])
+        P = mix[ring]
+        n_ = nrm[ring].mean(0)
+        n_ /= np.linalg.norm(n_)
+        o_ = P.mean(0)
+        u_ = np.cross(n_, [0.0, 0.0, 1.0])
+        u_ /= np.linalg.norm(u_)
+        v_ = np.cross(n_, u_)
+
+        def feats(Q):
+            a_, b_ = (Q - o_) @ u_, (Q - o_) @ v_
+            return np.c_[np.ones(len(Q)), a_, b_, a_ * a_, a_ * b_, b_ * b_]
+        coef = np.linalg.lstsq(feats(P), (P - o_) @ n_, rcond=None)[0]
+        ci = np.nonzero(grow(core, ed_c, 1) & ~ring)[0]
+        ci = ci[ext_c[ci] | core[ci]]
+        h = (mix[ci] - o_) @ n_
+        hf = feats(mix[ci]) @ coef
+        push = np.clip(h - hf, 0.0, 0.012)            # inward only, at most 12 mm
+        dlt[ci] = -push[:, None] * n_[None, :]
+        ids += [int(k) for k, p_ in zip(ci, push) if p_ > 0]
+    kc = body.shape_key_add(name='KO compression', from_mix=False)
+    basis = body.data.shape_keys.reference_key
+    for i in ids:
+        kc.data[i].co = basis.data[i].co + Vector(dlt[i].tolist())
+    kc.value = 1.0
+    print('[prep_freya] compression verts', len(ids), 'max mm', round(float(np.linalg.norm(dlt, axis=1).max()) * 1000, 1))
     rig = next(m.object for m in body.modifiers if m.type == 'ARMATURE')
 
     # shape-mixed working copy (bind pose): the surface the garments are cut from
