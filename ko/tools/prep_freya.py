@@ -230,18 +230,33 @@ def cut_garment(src, sel, name, smooth_bust, trim, rgb, outline, ignore=None):
                 v.co = inv @ (M @ v.co + (M.to_3x3() @ v.normal).normalized() * d)
     hold_out()
     if smooth_bust:
-        # compression dome (2026-12-18): the fabric within 4.5 cm of each nipple smoothed taut,
-        # held out of the skin each pass; with the nipples ignored nothing pins a point into it
-        # (the whole cup smoothed pulled the cleavage span into the skin)
+        # compression dome (2026-12-18); with the nipples ignored by hold_out nothing pins a
+        # point into it (smoothing the whole cup pulled the cleavage span into the skin)
         cen = [co[ignore & (np.sign(co[:, 0]) == sg_)].mean(0) for sg_ in (1.0, -1.0)
                if ignore is not None and (ignore & (np.sign(co[:, 0]) == sg_)).any()]
-        cup = [v for v in bm.verts if not v.is_boundary and
-               any(np.linalg.norm(np.array((M @ v.co)[:]) - c_) < 0.045 for c_ in cen)]
-        for _ in range(12):
-            new = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in cup}
-            for v, c in new.items():
-                v.co = 0.5 * v.co + 0.5 * c
-            hold_out()
+        # the nipple patch is very dense (~900 fabric verts within 1.5 cm), so neighbour
+        # smoothing cannot move a 1 cm point: the fabric within 2.5 cm of each nipple is pulled
+        # onto a sphere fitted to the fabric 2.5-4 cm out wherever it stands above it, blended
+        # in over 2.5 -> 1.5 cm
+        for c_ in cen:
+            vs = [(v, np.array((M @ v.co)[:])) for v in bm.verts]
+            ring = np.array([p_ for v, p_ in vs if 0.025 < np.linalg.norm(p_ - c_) < 0.04])
+            if len(ring) < 12:
+                continue
+            A_ = np.c_[2 * ring, np.ones(len(ring))]
+            sol = np.linalg.lstsq(A_, (ring ** 2).sum(1), rcond=None)[0]
+            cc_, R_ = sol[:3], float(np.sqrt(sol[3] + sol[:3] @ sol[:3]))
+            for v, p_ in vs:
+                dc = np.linalg.norm(p_ - c_)
+                if dc >= 0.025 or v.is_boundary:
+                    continue
+                u = min(1.0, (0.025 - dc) / 0.01)
+                w_ = u * u * (3 - 2 * u)
+                r_ = np.linalg.norm(p_ - cc_)
+                if r_ > R_:
+                    q_ = cc_ + (p_ - cc_) / r_ * (R_ + (r_ - R_) * (1 - w_))
+                    v.co = inv @ Vector(q_.tolist())
+        hold_out()
     bm.to_mesh(ob.data)
     bm.free()
     me2 = ob.data
@@ -342,6 +357,23 @@ def main():
         push = np.clip(h - hf, 0.0, 0.012)            # inward only, at most 12 mm
         dlt[ci] = -push[:, None] * n_[None, :]
         ids += [int(k) for k, p_ in zip(ci, push) if p_ > 0]
+    # ...and the breast shape itself (2026-12-18: the preset breasts are conical; the bra followed
+    # the cone and its apex read as a point): the exterior breast skin smoothed inward, edge
+    # pinned, at most 10 mm - a compression bra rounds the apex
+    brw = groups_w(body, lambda n_: n_.startswith('DEF-breast'))
+    rb = np.nonzero(brw > 0.3)[0]
+    rb = rb[exterior(mix, tree_c, rb)[rb]]
+    x_ = mix + dlt
+    for _ in range(40):
+        x_[rb] = 0.5 * x_[rb] + 0.5 * np.array([x_[nb_c[i]].mean(0) if nb_c[i] else x_[i] for i in rb])
+    d2 = x_ - mix
+    inw = -(d2 * nrm).sum(1)                          # > 0 = inward
+    sc_ = np.where(inw > 0.010, 0.010 / np.maximum(inw, 1e-9), 1.0)
+    d2 = np.where((inw > 0)[:, None], d2 * sc_[:, None], dlt)
+    keep_ = np.zeros(len(mix), bool)
+    keep_[rb] = True
+    dlt = np.where(keep_[:, None], np.where((-(d2 * nrm).sum(1) < -(dlt * nrm).sum(1))[:, None], dlt, d2), dlt)
+    ids = sorted(set(ids) | set(int(i) for i in rb))
     kc = body.shape_key_add(name='KO compression', from_mix=False)
     basis = body.data.shape_keys.reference_key
     for i in ids:

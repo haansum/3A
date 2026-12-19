@@ -296,7 +296,7 @@ def fit(arm, body, joints_w, cfg, coll, owner):
     # 2026-12-18) cannot have them print or poke through
     if want and total and covered / total >= cfg.get('min_coverage', 0.98):
         for vtx in body.data.vertices:
-            if any(e.group in want and e.weight > 0.5 for e in vtx.groups):
+            if any(e.group in want and e.weight > 0.0 for e in vtx.groups):   # fringe too
                 inner[vtx.index] = True
     vg = body.vertex_groups.new(name='KO_under_garment')
     vg.add([int(i) for i in np.nonzero(inner)[0]], 1.0, 'REPLACE')
