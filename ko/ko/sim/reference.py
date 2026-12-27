@@ -467,3 +467,17 @@ POSES['hunch_side_light'] = {'spine_flex': -2, 'chest_flex': 6, 'spine_lat': -6,
 # half catches before the full buckle; lead (left) knee deeper. Eyeballed.
 POSES['knees_dip_catch'] = {'thigh_L_flex': 40, 'shin_L_flex': 58, 'foot_L_dorsi': 14, 'thigh_L_abd': 8,
                             'thigh_R_flex': 22, 'shin_R_flex': 44, 'foot_R_dorsi': 12, 'thigh_R_abd': 10}
+# head-kick cage KO (2026-12-27, K1): her own right going out with her back near the fence: the
+# cross's arm and trunk turn, but the trunk upright and the weight on the rear leg (the full cross
+# leaned her forward off the fence in the sim). Eyeballed.
+POSES['cross_upright'] = dict(POSES['cross'], **{'spine_flex': 2, 'chest_flex': 0, 'thigh_L_flex': 30,
+                                                 'shin_L_flex': 30, 'thigh_R_flex': -4, 'shin_R_flex': 22})
+# K5: both bent knees fall to her right (right hip opens out, left thigh crosses in), which tips the
+# pelvis so she rolls down onto her right side along the fence base. Eyeballed.
+POSES['knees_drop_R'] = {'thigh_L_flex': 55, 'thigh_L_abd': -25, 'shin_L_flex': 80, 'foot_L_dorsi': -25,
+                         'thigh_R_flex': 45, 'thigh_R_abd': 40, 'shin_R_flex': 70, 'foot_R_dorsi': -25}
+# K4: the fall-side arm drops down and a little forward, elbow nearly straight, so the hand meets
+# the mat as she sits; the other arm stays loose. At 225 deg to the fence she rolls onto her LEFT
+# side (fence side), so the left hand goes down. Eyeballed.
+POSES['arm_L_to_mat'] = {'upper_arm_L_abd': -55, 'upper_arm_L_flex': 25, 'forearm_L_flex': 12, 'hand_L_flex': -20,
+                         'upper_arm_R_abd': -48, 'upper_arm_R_flex': 14, 'forearm_R_flex': 28, 'hand_R_flex': 20}

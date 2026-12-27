@@ -3,11 +3,12 @@
 Bakes into OUT/bake_<shot>, renders frames through the render stage's still path, encodes an mp4.
 
     python tools/shot_render.py TAKE SHOT T0 T1 W H SPP --out DIR
-        [--fps 12] [--stills t1,t2,...] [--xshots shotA,shotB] [--guard] [--expr face_expr.yaml]
+        [--fps 12] [--stills t1,t2,...] [--xshots shotA,shotB] [--guard] [--expr face_expr.yaml] [--blur]
 
 --guard   mouthguard worn (render override, not in the take)
 --expr    face expression timeline (yaml/json) used as bake.face_expr (render override)
 --stills  extra stills at these times, from SHOT and every --xshots shot
+--blur    Cycles motion blur on (Blender's default shutter, 0.5 frame)
 """
 import argparse
 import glob
@@ -37,6 +38,7 @@ def main():
     ap.add_argument('--xshots', default='')
     ap.add_argument('--guard', action='store_true')
     ap.add_argument('--expr')
+    ap.add_argument('--blur', action='store_true')
     a = ap.parse_args()
     from ko.bake import bake as BK
     from ko.render import render as RD
@@ -47,6 +49,8 @@ def main():
     L['render'] = dict(L['render'], fps=a.fps)
     if a.guard:
         L['render']['mouthguard'] = 'worn'
+    if a.blur:
+        L['render']['motion_blur'] = True
     if a.expr:
         L['bake'] = dict(L.get('bake') or {}, face_expr=yaml.safe_load(open(a.expr)))
     out = os.path.abspath(a.out)

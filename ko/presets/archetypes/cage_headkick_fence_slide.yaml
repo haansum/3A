@@ -1,0 +1,88 @@
+# Head-kick KO along the fence (2026-12-27). Source: the owner's real-time cage clip (5.5 s, 30 fps),
+# re-read 2026-12-27 by the anitool channel session: it is a HEAD KICK, not a punch (the Dec 19
+# rules called it a hook; that was wrong). The seven stills are a different event (a knockdown at
+# the fence: presets/archetypes/cage_buckle_sit_topple.yaml).
+# What the clip shows (timing estimated from frames, +-0.05 s):
+#  K1 she is throwing her own punch when the shin lands on her neck and face
+#  K2 she stays upright for a moment, then the knees fold
+#  K3 hips sink back and along the fence; hips on the mat ~0.55 s after contact
+#  K4 one hand reaches the mat as she sits (whether it carries load is not visible in the clip)
+#  K5 she rolls down sideways along the fence base, knees bent; on her side/back by ~0.75 s
+#  K6 one blow only: no seated hold, no follow-up
+# The fall comes from the kick and the lost tone; no low-friction slide (001/002 used one).
+# Checked by the outcome gate cage_headkick_fence (ko/qa/gates.py). Poses, tone and timing set by eye.
+name: cage_headkick_fence_slide
+sim:
+  dt: 0.0015
+  duration: 6.0
+  settle: 0.6
+  # back to the fence at an angle (fence behind her right-hand side): her hips sink back and along
+  # it and she rolls down sideways (K3, K5). Square to the fence she sat upright against it for good
+  # (sims 2026-12-27)
+  yaw_deg: 225
+  self_pairs: [[chest, forearm_L], [chest, forearm_R], [chest, hand_L], [chest, hand_R],
+               [bust_L, upper_arm_L], [bust_L, upper_arm_R], [bust_R, upper_arm_L], [bust_R, upper_arm_R],
+               [bust_L, forearm_R], [bust_R, forearm_L], [bust_L, hand_R], [bust_R, hand_L]]
+bake:
+  fists: {stance: 1.0, relaxed: 0.2, release: 0.15}
+  # mouth shut at contact (owner rule), then slack jaw, eyes open and half-lidded
+  face_timeline:
+    - {at: start, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.15, mouth_clench: 0.3}}
+    - {at: kick, dt: -0.02, keys: {eyebrows_down: 0.3, eyebrows_anger: 0.25, mouth_clench: 0.4}}
+    - {at: kick, dt: 0.0, keys: {mouth_clench: 0.4, mouth_slide_R: 0.4, eye_half_close_L: 0.6, eye_half_close_R: 0.35}}   # contact: shut
+    - {at: kick, dt: 0.25, keys: &slack {mouth_A: 0.45, mouth_sad: 0.3, eye_half_close_L: 0.5, eye_half_close_R: 0.45, eye_r_look_up: 0.6, eye_l_look_up: 0.6, eyebrows_up: 0.15}}
+    - {at: kick, dt: 6.0, keys: *slack}
+motion:
+  assist_cap: 0.15
+  reference:
+    type: procedural
+    keys:
+      - {t: 0.0, pose: stance, advance: 0.0}
+      - {t: 0.35, pose: stance, advance: 0.0}
+      - {t: 0.55, pose: cross_upright, advance: 0.0}   # K1: throwing her own right when the kick lands
+      - {t: 1.5, pose: cross_upright, advance: 0.0}
+strikes:
+  # rear-leg round kick from her left: shin onto the left side of her neck and jaw, turning the head
+  # to her right and a little up (dir is her-frame [1, -1, 0.2] turned by the 225 deg yaw); the back component carries her into the fence (with less, she fell
+  # forward off it: sims 2026-12-27)
+  - {name: kick, t: 0.58, body: head, impulse: 10.0, duration: 0.012, dir: [1.414, 0.0, 0.2], frame: world,
+     offset: [0.05, -0.03, -0.08], ko: true, ko_delay: 0.01, prop: shin}
+controller:
+  track_hz: 3.0
+  zeta: 1.0
+  consciousness:
+    driver: strike
+    ramp: 0.35
+    target: follow
+    assist: cut
+    t_relax: 0.4
+    curves:
+      neck: [[0.0, 0.0], [0.95, 0.0], [1.0, 1.0]]
+      arms: [[0.0, 0.0], [0.8, 0.05], [1.0, 1.0]]
+      trunk: [[0.0, 0.0], [0.6, 0.15], [1.0, 1.0]]
+      legs: [[0.0, 0.0], [0.5, 0.2], [0.8, 0.8], [1.0, 1.0]]
+  breath: {period: 4.0, amp_deg: 2.0}
+  ko:
+    tier: shaped
+    off_ramp: 0.04
+    residual: {neck: 0.06, trunk: 0.06, arm: 0.03, leg: 0.04}
+    activation: {tau_up: 0.08, tau_down: 0.06}
+    target_filter: {hz: 6.0, zeta: 1.0}
+    tone_wander: {sigma: 0.10, tau: 0.6}
+    phases:
+      # K2: a beat upright, head turned away, punching arm drops
+      - {t: 0.02, rise: 0.06, hold: 0.4, fade: 0.3, regions: [neck], tone: 0.25, pose: hunch_side, replace: true, jitter: 0.08}
+      - {t: 0.04, rise: 0.08, hold: 0.25, fade: 0.3, regions: [trunk], tone: 0.4, pose: hunch_side_light, replace: true, jitter: 0.06}
+      - {t: 0.05, rise: 0.08, hold: 0.2, fade: 0.2, regions: [arm_L, arm_R], tone: 0.25, pose: arms_drop, stagger: {arm_R: 0.04}, jitter: 0.1}
+      # K4: the fall-side (left, at this angle to the fence) hand goes down to the mat as she sits, then
+      # both arms go loose
+      - {t: 0.15, rise: 0.15, hold: 0.6, fade: 0.4, regions: [arm_L, arm_R], tone: 0.3, pose: arm_L_to_mat, replace: true, jitter: 0.08}
+      - {t: 1.0, rise: 0.3, hold: 3.0, fade: 1.0, regions: [arm_L, arm_R], tone: 0.1, pose: arms_flare_limp, replace: true, jitter: 0.1}
+      # K3: knees fold, hips back and down into the fence
+      - {t: 0.06, rise: 0.08, hold: 0.35, fade: 0.3, regions: [leg_L, leg_R], tone: 0.22, pose: buckle_down_back, replace: true, stagger: {leg_R: 0.04}, jitter: 0.06}
+      # K5: rolls down sideways along the fence base, knees bent, nothing held
+      - {t: 0.4, rise: 0.15, hold: 5.0, fade: 1.0, regions: [trunk, neck], tone: 0.06, pose: topple_side_R, replace: true, jitter: 0.04}
+      - {t: 0.3, rise: 0.2, hold: 0.8, fade: 0.6, regions: [leg_L, leg_R], tone: 0.5, pose: knees_drop_R, replace: true, jitter: 0.05}
+      - {t: 1.6, rise: 0.4, hold: 5.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.08, pose: legs_loose_bent, replace: true, jitter: 0.05}
+outcome:
+  name: cage_headkick_fence

@@ -1,0 +1,11 @@
+# Head-kick KO along the fence on Freya (2026-12-27), from the owner's real-time cage clip
+# (rules K1-K6: presets/archetypes/cage_headkick_fence_slide.yaml). Replaces the punch reading of
+# takes 001/002 (kept for reproducibility). Live shot at 24 fps, 1280x720, motion blur.
+character: freya_fight
+arena: cage
+archetype: cage_headkick_fence_slide
+seed: 1
+quality: draft
+shots: [live]
+overrides:
+  arena: {rope_distance: 0.3}

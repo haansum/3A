@@ -1,14 +1,21 @@
-# Cage KO: buckle, seated follow-up, topple (2026-12-19). Drafted from seven stills of a real cage
-# KO (owner, via the anitool channel); timing is ESTIMATED from poses, the stills carry none.
+# Cage KNOCKDOWN at the fence (2026-12-19; rules corrected 2026-12-27). Drafted from seven stills of a
+# real cage knockdown (owner, via the anitool channel); timing is ESTIMATED from poses, the stills
+# carry none. CORRECTION 2026-12-27 (the channel session re-read the source frames): these stills are a
+# different event from the owner's real-time clip, which is a head-kick KO
+# (presets/archetypes/cage_headkick_fence_slide.yaml). In photo 6 her left arm is straight with the
+# palm flat on the mat, propping her up, and in photos 6-7 her eyes are open. So three of the Dec 19
+# rules below were WRONG for these photos and are marked so. Takes 001/002 were built under the Dec 19
+# rules; the sim values below are unchanged so they stay reproducible, and the outcome gate still
+# checks the old limits (its R5 hand-load limit does not fit the photos).
 # Rules:
 #  R1 tone goes neck first, then arms, then knees; the buckle starts ~0.1-0.25 s after contact
 #  R2 knee-dominant buckle: hips drop down and back, feet stay flat and barely slide; no timber fall
-#  R3 head lags the trunk throughout (limp neck); gaze never tracks the attacker
+#  R3 WRONG for the photos: "gaze never tracks the attacker" - her eyes are open in photos 6-7
 #  R4 the cage is a backstop: her back meets it and she slides down it to sitting
-#  R5 arms limp, drifting out from the body; one hand reaches the mat as a light post, no braced catch
-#  R6 no protective actions: hands never come up to the face, no tuck, no attempt to rise
-#  R7 the topple pivots at the hips: trunk goes back, legs rise passively, feet relaxed and pointed
-#  R8 face: mouth shut at each contact, then slack jaw and half-closed eyes
+#  R5 WRONG for the photos: "light post, no braced catch" - photo 6 shows a straight, braced arm
+#  R6 no hands to the face, no tuck, no attempt to rise (not contradicted by the photos)
+#  R7 WRONG in part: "nothing braced" - photo 6 shows a braced arm; the topple-back reading stands
+#  R8 face: mouth shut at each contact, then slack jaw (eyes: open, per photos 6-7)
 # Checked by the outcome gate `cage_buckle_sit_topple` (ko/qa/gates.py) where a rule is measurable.
 # Every pose, tone and timing below is set by eye.
 name: cage_buckle_sit_topple
