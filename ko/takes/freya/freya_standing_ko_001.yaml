@@ -1,0 +1,11 @@
+# Standing KO on Freya, from the owner's boxing clip (rules S1-S5:
+# presets/archetypes/standing_ko_fold_back.yaml). Live shot, 24 fps, 1280x720, motion blur.
+character: freya_fight
+arena: ring
+archetype: standing_ko_fold_back
+seed: 1
+quality: draft
+shots: [live]
+# front three-quarter from inside the ring, near the clip's ringside angle; side and rear angles put
+# her hips toward the camera while she is folded over (owner framing rule)
+render: {live_az: -35, live_dist: 2.7, live_z: 1.2}

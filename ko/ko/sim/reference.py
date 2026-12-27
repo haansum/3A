@@ -490,3 +490,19 @@ POSES['knees_together_L'] = {'thigh_L_flex': 50, 'thigh_L_abd': -6, 'shin_L_flex
 # resting on her waistband once she was on her back). Eyeballed.
 POSES['arms_out_limp'] = {'upper_arm_L_abd': -20, 'upper_arm_L_flex': 20, 'forearm_L_flex': 30, 'hand_L_flex': 20,
                           'upper_arm_R_abd': 5, 'upper_arm_R_flex': 30, 'forearm_R_flex': 25, 'hand_R_flex': 25}
+# Standing KO (2026-12-27, owner's boxing clip): out on her feet, folded at the hips and waist with
+# the hips shifted back over the feet, knees nearly straight, head hanging. Eyeballed from the clip.
+POSES['fold_stand'] = {'thigh_L_flex': 42, 'shin_L_flex': 10, 'foot_L_dorsi': -12, 'thigh_L_abd': 6,
+                       'thigh_R_flex': 14, 'shin_R_flex': 14, 'foot_R_dorsi': 18, 'thigh_R_abd': 8,
+                       'spine_flex': 24, 'chest_flex': 15, 'neck_flex': 32, 'head_flex': 12,
+                       'upper_arm_L_abd': -70, 'upper_arm_L_flex': 45, 'forearm_L_flex': 20,
+                       'upper_arm_R_abd': -72, 'upper_arm_R_flex': 45, 'forearm_R_flex': 16}
+# ... and partly risen again just before the legs go (the clip's trunk comes up a little)
+POSES['fold_stand_half'] = dict(POSES['fold_stand'], **{'thigh_L_flex': 34, 'thigh_R_flex': 6,
+                                                        'spine_flex': 18, 'chest_flex': 11})
+# S5: legs slid out nearly straight and close together, one arm out to the side, the other bent up
+# beside the head, hands away from the hips. Eyeballed from the clip's lying shot.
+POSES['supine_settle'] = {'thigh_L_flex': 6, 'shin_L_flex': 10, 'foot_L_dorsi': -20, 'thigh_L_abd': -8,
+                          'thigh_R_flex': 10, 'shin_R_flex': 18, 'foot_R_dorsi': -20, 'thigh_R_abd': -8,
+                          'upper_arm_L_abd': 0, 'upper_arm_L_flex': 5, 'forearm_L_flex': 15,
+                          'upper_arm_R_abd': 15, 'upper_arm_R_flex': 25, 'forearm_R_flex': 70}

@@ -467,6 +467,8 @@ class Controller:
             target = target.copy()
             target[self.idx['chest_flex']] += breath
         post = self.is_post(t)
+        if post and c.get('balance'):
+            target = self._balance(d, t, target, c['balance'])
         # A leg whose foot still carries load is a closed chain: its effective inertia is the
         # body above it, not the free limb. Blend by measured foot load so a leg with tone can
         # really hold her up after the KO, and goes soft the moment the foot unloads.
@@ -503,6 +505,41 @@ class Controller:
         ff = np.where(self.grav_ff, tone * d.qfrc_bias[self.dadr], 0.0)
         d.ctrl[self.aid] = target + (kv * qd + ff) / np.maximum(kp, 1e-9)
         return tone_r
+
+    def _balance(self, d, t, target, b):
+        """Postural reflex for a standing KO (2026-12-27): ankle and hip targets answer the centre of
+        mass drifting off the point `ahead` m in front of the mid-ankle. Internal joint targets
+        only (no outside force), scaled by consciousness, so it is gone when she drops. Off unless
+        controller.balance is set. Gains by eye: k_* rad per m, td s, cap deg."""
+        m = self.m
+        L = float(self.L)
+        if L <= 0:
+            return target
+        fwd = getattr(self, 'R0', np.eye(3)) @ np.array([0.0, -1.0, 0.0])
+        left = np.array([-fwd[1], fwd[0], 0.0])
+        com = d.subtree_com[self.pelvis]
+        feet = 0.5 * (d.xpos[m.body('foot_L').id] + d.xpos[m.body('foot_R').id])
+        # whole-body velocity from the last step's centre of mass
+        v = (com - self._com_prev) / self.dt if getattr(self, '_com_prev', None) is not None else np.zeros(3)
+        self._com_prev = com.copy()
+        a = min(1.0, self.dt / 0.03)
+        self._com_v = getattr(self, '_com_v', np.zeros(3)) * (1 - a) + a * v
+        e = com - feet + b.get('td', 0.3) * self._com_v
+        ah = b.get('ahead', 0.05)                    # number, or [[s after the KO, m], ...]
+        if isinstance(ah, (list, tuple)):
+            ah = float(np.interp(t - self.t_ko, [k[0] for k in ah], [k[1] for k in ah]))
+        ef, el = float(e @ fwd) - ah, float(e @ left) - b.get('left', 0.0)
+        cap = np.radians(b.get('cap_deg', 20.0))
+        lim = lambda x: float(np.clip(x, -cap, cap))   # noqa: E731
+        ank, hip, lat = lim(b.get('k_ankle', 2.0) * ef), lim(b.get('k_hip', 0.0) * ef), lim(b.get('k_lat', 1.0) * el)
+        g = min(1.0, L / b.get('L_full', 0.5))
+        target = target.copy()
+        for jn, dv in (('foot_L_dorsi', -ank), ('foot_R_dorsi', -ank), ('thigh_L_flex', -hip), ('thigh_R_flex', -hip),
+                       ('thigh_L_abd', lat), ('thigh_R_abd', -lat)):
+            if jn in self.idx:
+                i = self.idx[jn]
+                target[i] = np.clip(target[i] + g * dv, self.lo[i] + 0.01, self.hi[i] - 0.01)
+        return target
 
     def root_assist(self, d, t, p_ref, v_ref, cap_frac):
         """Horizontal force + upright torque on the pelvis, capped. Returns the wrench applied."""
