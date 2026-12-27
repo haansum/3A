@@ -9,3 +9,6 @@ quality: draft
 shots: [live]
 overrides:
   arena: {rope_distance: 0.3}
+# live camera inside the cage, front three-quarter, fence behind her: the default +x camera sat
+# outside the cage behind her at this stance angle (back and hips framed, rail across the shot)
+render: {live_az: 90, live_dist: 2.5, live_z: 1.9}
