@@ -481,3 +481,12 @@ POSES['knees_drop_R'] = {'thigh_L_flex': 55, 'thigh_L_abd': -25, 'shin_L_flex': 
 # side (fence side), so the left hand goes down. Eyeballed.
 POSES['arm_L_to_mat'] = {'upper_arm_L_abd': -55, 'upper_arm_L_flex': 25, 'forearm_L_flex': 12, 'hand_L_flex': -20,
                          'upper_arm_R_abd': -48, 'upper_arm_R_flex': 14, 'forearm_R_flex': 28, 'hand_R_flex': 20}
+# K5 end state (2026-12-27): knees bent and kept together, both fallen to her left (fence side); the
+# loose open-legged pose (legs_loose_bent) splayed the knees toward the camera once she was on her
+# back. Eyeballed.
+POSES['knees_together_L'] = {'thigh_L_flex': 50, 'thigh_L_abd': -6, 'shin_L_flex': 75, 'foot_L_dorsi': -25,
+                             'thigh_R_flex': 50, 'thigh_R_abd': -6, 'shin_R_flex': 80, 'foot_R_dorsi': -25}
+# arms loose and out to the sides, hands away from the hips (arms_flare_limp left her right hand
+# resting on her waistband once she was on her back). Eyeballed.
+POSES['arms_out_limp'] = {'upper_arm_L_abd': -20, 'upper_arm_L_flex': 20, 'forearm_L_flex': 30, 'hand_L_flex': 20,
+                          'upper_arm_R_abd': 5, 'upper_arm_R_flex': 30, 'forearm_R_flex': 25, 'hand_R_flex': 25}

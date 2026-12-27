@@ -77,12 +77,12 @@ controller:
       # K4: the fall-side (left, at this angle to the fence) hand goes down to the mat as she sits, then
       # both arms go loose
       - {t: 0.15, rise: 0.15, hold: 0.6, fade: 0.4, regions: [arm_L, arm_R], tone: 0.3, pose: arm_L_to_mat, replace: true, jitter: 0.08}
-      - {t: 1.0, rise: 0.3, hold: 3.0, fade: 1.0, regions: [arm_L, arm_R], tone: 0.1, pose: arms_flare_limp, replace: true, jitter: 0.1}
+      - {t: 1.0, rise: 0.3, hold: 3.0, fade: 1.0, regions: [arm_L, arm_R], tone: 0.2, pose: arms_out_limp, replace: true, jitter: 0.1}
       # K3: knees fold, hips back and down into the fence
       - {t: 0.06, rise: 0.08, hold: 0.35, fade: 0.3, regions: [leg_L, leg_R], tone: 0.22, pose: buckle_down_back, replace: true, stagger: {leg_R: 0.04}, jitter: 0.06}
       # K5: rolls down sideways along the fence base, knees bent, nothing held
       - {t: 0.4, rise: 0.15, hold: 5.0, fade: 1.0, regions: [trunk, neck], tone: 0.06, pose: topple_side_R, replace: true, jitter: 0.04}
       - {t: 0.3, rise: 0.2, hold: 0.8, fade: 0.6, regions: [leg_L, leg_R], tone: 0.5, pose: knees_drop_R, replace: true, jitter: 0.05}
-      - {t: 1.6, rise: 0.4, hold: 5.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.08, pose: legs_loose_bent, replace: true, jitter: 0.05}
+      - {t: 1.6, rise: 0.4, hold: 5.0, fade: 1.0, regions: [leg_L, leg_R], tone: 0.3, pose: knees_together_L, replace: true, jitter: 0.05}
 outcome:
   name: cage_headkick_fence
