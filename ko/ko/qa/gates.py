@@ -128,6 +128,26 @@ def headkick_fence_rules(m, oc=None):
     return bool(ok), v, lim
 
 
+def standing_ko_rules(m, oc=None):
+    """Outcome standing_ko_fold_back (2026-12-27): the owner's boxing clip read as rules S1-S5
+    (presets/archetypes/standing_ko_fold_back.yaml). Seconds from punch contact. Clip: folded by
+    ~0.8, knees give ~2.55, hips down ~3.05, back down ~3.2 (+-0.05, back +-0.1); the bands around
+    them are set by eye. Returns (ok, values, limits)."""
+    oc = oc or {}
+    lim = {'single_strike': [True, True], 'no_friction_slide': [True, True],
+           'folded_tilt_deg': [45.0, 95.0],            # chest from upright, 1.0-1.7 s after contact, min
+           'pelvis_drop_while_out_m': [None, 0.08],    # still on her feet until the knees give
+           'foot_travel_while_out_m': [None, 0.10],    # no step
+           'hands_below_shoulders_while_out': [True, True],
+           'contact_to_hips_down_s': [2.85, 3.25], 'contact_to_back_down_s': [3.0, 3.45],
+           'fell_backward_m': [0.10, None], 'supine_end': [True, True]}
+    lim.update({k: v for k, v in oc.items() if k in lim})
+    v = {k: m.get(k) for k in lim}
+    ok = all(v[k] is not None and (lo is None or v[k] >= lo) and (hi is None or v[k] <= hi)
+             for k, (lo, hi) in lim.items())
+    return bool(ok), v, lim
+
+
 def check(sim_path, lock):
     z = np.load(sim_path, allow_pickle=False)
     t, dt = z['t'], float(z['dt'])
@@ -415,6 +435,39 @@ def check(sim_path, lock):
             rep['metrics']['contact_to_hand_on_mat_s'] = first_canvas(('g_hand_L', 'g_hand_R'), 0.0)   # K4, not gated
             rep['metrics']['contact_to_head_on_mat_s'] = round(ev['head_impact'] - tk, 3) if 'head_impact' in ev else None
         add(1, 'outcome_cage_headkick_fence', *headkick_fence_rules(mm, oc))
+
+    if oc.get('name') == 'standing_ko_fold_back':
+        sl = json.loads(str(z['strikes'])) if 'strikes' in z else []
+        mm = {'single_strike': len(sl) == 1, 'no_friction_slide': not (lock.get('sim') or {}).get('slide')}
+        if sl:
+            tk = float(sl[0]['t'])
+            at = lambda u: min(len(t) - 1, int(round((tk + u) / dt)))   # noqa: E731
+            X_ = z['xpos']
+            pos = lambda n: X_[:, bn.index(n)]                          # noqa: E731
+            qc = z['xquat'][:, bn.index('chest')]
+            upz = 1 - 2 * (qc[:, 1] ** 2 + qc[:, 2] ** 2)
+            back_z = 2 * (qc[:, 2] * qc[:, 3] + qc[:, 0] * qc[:, 1])    # chest's own back axis (+y), world z
+
+            def first_down(names):
+                ids = _mask(gn, lambda n: n in names)
+                s_ = cs[b_can & (ids[g1] | ids[g2]) & (cf > 0.05 * W)]
+                s_ = s_[s_ >= at(0)]
+                return round(float(s_.min() * dt - tk), 3) if len(s_) else None
+            out = slice(at(0.8), at(2.45))
+            feet = max(float(np.linalg.norm(pos(f)[out, :2] - pos(f)[at(0.8), :2], axis=1).max())
+                       for f in ('foot_L', 'foot_R'))
+            hands = max(float((pos('hand_' + s_)[at(1.0):at(2.45), 2] - pos('upper_arm_' + s_)[at(1.0):at(2.45), 2]).max())
+                        for s_ in 'LR')
+            mm.update({
+                'folded_tilt_deg': round(float(np.degrees(np.arccos(np.clip(upz[at(1.0):at(1.7)], -1, 1))).min()), 1),
+                'pelvis_drop_while_out_m': round(float(pos('pelvis')[at(0), 2] - pos('pelvis')[out, 2].min()), 3),
+                'foot_travel_while_out_m': round(feet, 3),
+                'hands_below_shoulders_while_out': hands < 0.0,
+                'contact_to_hips_down_s': first_down(('g_pelvis', 'g_thigh_L', 'g_thigh_R')),
+                'contact_to_back_down_s': first_down(('g_chest', 'g_spine', 'g_upper_arm_L', 'g_upper_arm_R')),
+                'fell_backward_m': round(float(pos('chest')[-1, 1] - pos('chest')[at(0), 1]), 3),   # she faces -y
+                'supine_end': bool(back_z[-1] < -0.7)})
+        add(1, 'outcome_standing_ko_fold_back', *standing_ko_rules(mm, oc))
 
     # the owner's beat sheet for this take, when there is one (takes/beats/<take>.yaml or the
     # take's `sheet:` key): checked in addition to any archetype outcome (2026-11-17)
