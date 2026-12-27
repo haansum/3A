@@ -105,6 +105,29 @@ def cage_rules(m, oc=None):
     return bool(ok), v, lim
 
 
+def headkick_fence_rules(m, oc=None):
+    """Outcome cage_headkick_fence (2026-12-27): the owner's real-time cage clip (a head kick) read as
+    rules K1-K6. Times are seconds from kick contact. The clip numbers (hips on the mat ~0.55 s, on
+    her side/back ~0.75 s, +-0.05 s) were estimated from frames; the bands around them are set by eye.
+    K4 (a hand reaches the mat as she sits) is reported, not gated. Returns (ok, values, limits)."""
+    oc = oc or {}
+    lim = {'single_strike': True, 'no_friction_slide': True,
+           'contact_to_seated_s': oc.get('contact_to_seated_s', [0.40, 0.70]),
+           'contact_to_lying_s': oc.get('contact_to_lying_s', [0.60, 0.95]),
+           'upright_beat_s': oc.get('upright_beat_s', 0.10),
+           'fence_contact_before_lying': True,
+           'knees_bent_end_deg': oc.get('knees_bent_end_deg', 30.0)}
+    v = {k: m.get(k) for k in lim}
+    ok = (v['single_strike'] is True and v['no_friction_slide'] is True
+          and v['contact_to_seated_s'] is not None and v['contact_to_lying_s'] is not None
+          and lim['contact_to_seated_s'][0] <= v['contact_to_seated_s'] <= lim['contact_to_seated_s'][1]
+          and lim['contact_to_lying_s'][0] <= v['contact_to_lying_s'] <= lim['contact_to_lying_s'][1]
+          and v['upright_beat_s'] is not None and v['upright_beat_s'] >= lim['upright_beat_s']
+          and v['fence_contact_before_lying'] is True
+          and v['knees_bent_end_deg'] is not None and v['knees_bent_end_deg'] >= lim['knees_bent_end_deg'])
+    return bool(ok), v, lim
+
+
 def check(sim_path, lock):
     z = np.load(sim_path, allow_pickle=False)
     t, dt = z['t'], float(z['dt'])
@@ -357,6 +380,41 @@ def check(sim_path, lock):
             hd = z['xpos'][:, bn.index('head')] - z['xpos'][:, bn.index('chest')]
             rep['metrics']['head_chest_offset_change_after_ko_m'] = round(float(np.linalg.norm(hd[ik0 + int(0.15 / dt)] - hd[ik0])), 3)
         add(1, 'outcome_cage_buckle_sit_topple', *cage_rules(mm, oc))
+
+    if oc.get('name') == 'cage_headkick_fence':
+        ev = json.loads(str(z['events']))
+        jn = [str(n) for n in z['joint_names']]
+        sl = json.loads(str(z['strikes'])) if 'strikes' in z else []
+        is_cage = _mask(gn, lambda n: n == 'cage')
+        mm = {'single_strike': len(sl) == 1, 'no_friction_slide': not (lock.get('sim') or {}).get('slide')}
+        if sl:
+            tk = float(sl[0]['t'])
+            ik = int(round(tk / dt))
+            later = np.arange(len(t)) >= ik
+
+            def first_canvas(names, frac):
+                ids = _mask(gn, lambda n: n in names)
+                mk = b_can & (ids[g1] | ids[g2]) & (cf > frac * W)
+                s_ = cs[mk]
+                s_ = s_[s_ >= ik]
+                return round(float(s_.min() * dt - tk), 3) if len(s_) else None
+            qc = z['xquat'][:, bn.index('chest')]
+            upz = 1 - 2 * (qc[:, 1] ** 2 + qc[:, 2] ** 2)
+            chz = z['xpos'][:, bn.index('chest'), 2]
+            ly = np.nonzero((upz < 0.5) & (chz < 0.3) & later)[0]       # trunk >= 60 deg over, chest low
+            pz = z['xpos'][:, bn.index('pelvis'), 2]
+            dr = np.nonzero((pz < pz[ik] - 0.10) & later)[0]
+            b_cage = (is_cage[g1] & is_body[g2]) | (is_cage[g2] & is_body[g1])
+            cc = cs[b_cage & torso[np.where(is_cage[g1], g2, g1)] & (cf > 0.02 * W)]
+            kn = np.degrees(q[-1, [jn.index('shin_L_flex'), jn.index('shin_R_flex')]]).mean()
+            mm.update({'contact_to_seated_s': first_canvas(('g_pelvis',), 0.05),
+                       'contact_to_lying_s': round(float(ly[0] * dt - tk), 3) if len(ly) else None,
+                       'upright_beat_s': round(float(dr[0] * dt - tk), 3) if len(dr) else None,
+                       'fence_contact_before_lying': bool(len(cc) and len(ly) and cc.min() < ly[0]),
+                       'knees_bent_end_deg': round(float(kn), 1)})
+            rep['metrics']['contact_to_hand_on_mat_s'] = first_canvas(('g_hand_L', 'g_hand_R'), 0.0)   # K4, not gated
+            rep['metrics']['contact_to_head_on_mat_s'] = round(ev['head_impact'] - tk, 3) if 'head_impact' in ev else None
+        add(1, 'outcome_cage_headkick_fence', *headkick_fence_rules(mm, oc))
 
     # the owner's beat sheet for this take, when there is one (takes/beats/<take>.yaml or the
     # take's `sheet:` key): checked in addition to any archetype outcome (2026-11-17)
