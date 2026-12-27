@@ -14,7 +14,7 @@
 name: cage_headkick_fence_slide
 sim:
   dt: 0.0015
-  duration: 6.0
+  duration: 7.0
   settle: 0.6
   # back to the fence at an angle (fence behind her right-hand side): her hips sink back and along
   # it and she rolls down sideways (K3, K5). Square to the fence she sat upright against it for good
