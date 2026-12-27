@@ -42,7 +42,8 @@ motion:
 strikes:
   # she faces -y, her left is +x: the punch travels to her right and a little back
   - {name: hook, t: 0.7, body: head, impulse: 5.0, duration: 0.012, dir: [-1.0, 0.3, 0.05], frame: world,
-     offset: [0.05, -0.05, -0.08], ko: true, ko_delay: 0.01, prop: glove}
+     offset: [0.05, -0.05, -0.08], ko: true, ko_delay: 0.01, prop: glove,
+     prop_exit: [0.15, -0.1, 0.75]}   # render only: leaves across her front, not down the lens
 controller:
   track_hz: 3.0
   zeta: 1.0

@@ -8,4 +8,9 @@ quality: draft
 shots: [live]
 # front three-quarter from inside the ring, near the clip's ringside angle; side and rear angles put
 # her hips toward the camera while she is folded over (owner framing rule)
-render: {live_az: -35, live_dist: 2.7, live_z: 1.2}
+# as she topples back the camera walks round to her head side, so it never looks up along her legs
+render:
+  live_az: -35
+  live_dist: 2.7
+  live_z: 1.2
+  live_orbit: [[3.0, 0, 1.2], [4.9, 58, 1.5]]

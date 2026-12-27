@@ -458,14 +458,15 @@ def snap_contact(sc, root, frame, pt, dvec, group='DEF-spine.006', radius=0.035,
 
 def autoframe(loc, pts, fps, fill=0.75, aspect=16 / 9, lens_rng=(18.0, 120.0), sec=1.2):
     """Full-body framing (owner 2026-11-14: full-body shots fill more of the frame). For a
-    fixed camera position, per frame: aim at the centre of her angular bounding box and pick
+    camera position (3,) or per-frame path (n, 3), per frame: aim at the centre of her angular bounding box and pick
     the focal length that makes the box span `fill` of the frame (36 mm sensor, horizontal
     fit). Both are smoothed over `sec` so the framing breathes rather than pumps.
     pts: (n_frames, n_points, 3) canonical. Returns (aim points (n, 3), lenses (n,))."""
-    loc = np.asarray(loc, float)
     n = len(pts)
+    locs = np.broadcast_to(np.asarray(loc, float), (n, 3))
     aims, lenses = np.zeros((n, 3)), np.zeros(n)
     for i in range(n):
+        loc = locs[i]
         P = np.asarray(pts[i], float)
         c = P.mean(0)
         for _ in range(2):
@@ -522,6 +523,24 @@ def keep_out_lens(locs, aims, lens, pts, radius=0.15, margin=0.04, aspect=16 / 9
             need = 18.0 / max(x_, y_ * aspect, 1e-4) * (1.0 + margin)
             out[i] = min(max_lens, max(out[i], need))
     return out
+
+
+def orbit_path(loc, centre, keys, n, fps):
+    """Moving live camera: `loc` turned about `centre` (vertical axis) by keyed angles.
+    keys: [[t s, deg], ...], or [t, deg, height m]; smoothstep between keys, held outside them.
+    Returns (n, 3). Used to walk round to her head side as she goes down: a camera left in front
+    of a backward fall ends up looking along her legs (owner framing rule, 2026-12-27)."""
+    loc, c = np.asarray(loc, float), np.asarray(centre, float)
+    K = np.array([[k[0], k[1], k[2] if len(k) > 2 else loc[2]] for k in keys], float)
+    t = np.arange(n) / fps
+    i = np.clip(np.searchsorted(K[:, 0], t, side='right') - 1, 0, max(0, len(K) - 2))
+    j = np.minimum(i + 1, len(K) - 1)
+    u = np.clip((t - K[i, 0]) / np.maximum(K[j, 0] - K[i, 0], 1e-6), 0.0, 1.0)
+    u = (u * u * (3 - 2 * u))[:, None]
+    v = K[i, 1:] + (K[j, 1:] - K[i, 1:]) * u
+    a, d = np.radians(v[:, 0]), loc[:2] - c[:2]
+    return np.stack([c[0] + np.cos(a) * d[0] - np.sin(a) * d[1],
+                     c[1] + np.sin(a) * d[0] + np.cos(a) * d[1], v[:, 1]], 1)
 
 
 def make_cameras(lock, fr, root, coll, fps):
@@ -590,8 +609,15 @@ def make_cameras(lock, fr, root, coll, fps):
         B_ = np.asarray(fr['bodies'])
         pad2 = np.array([[0.1, 0, 0], [-0.1, 0, 0], [0, 0.1, 0], [0, -0.1, 0], [0, 0, 0.1], [0, 0, -0.06]])
         body_pts = np.concatenate([body_pts] + [B_ + d for d in pad2], 1)
-    aims_, lens_ = autoframe(live_loc, body_pts, fps, fill=0.75)
+    path_ = None
+    if lock['render'].get('live_orbit'):    # [[t, deg from the start position, height], ...]
+        path_ = orbit_path(live_loc, pel[0], lock['render']['live_orbit'], len(body_pts), fps)
+    aims_, lens_ = autoframe(live_loc if path_ is None else path_, body_pts, fps, fill=0.75)
     ob_live = cam('live', live_loc, float(lens_[0]), follow=aims_)
+    if path_ is not None:
+        for f_i, p_ in enumerate(path_):
+            ob_live.location = p_
+            ob_live.keyframe_insert('location', frame=f_i + 1)
     for f_i, L_ in enumerate(lens_):
         ob_live.data.lens = float(L_)
         ob_live.data.keyframe_insert('lens', frame=f_i + 1)
@@ -1001,7 +1027,14 @@ def run(lock, bake_dir, sim_dir, out_dir, stills=False):
             j = int(min(len(hd_) - 1, ih + round(dts * fps)))
             keys.append((dts, Vector(hd_[j]) + rel - dvec * 0.004))
         j = int(min(len(hd_) - 1, ih + round(0.06 * fps)))
-        keys.append((0.30, Vector(hd_[j]) + rel - dvec * 0.45))
+        # optional exit: [back along the strike line, up, out in front of her], m. Straight back
+        # along the line reads as a frozen glove when the camera sits on that line (2026-12-27)
+        ex_ = (scfg or {}).get('prop_exit') or [0.45, 0.0, 0.0]
+        ef_ = Vector(fr['chest_fwd'][ih].tolist()) if 'chest_fwd' in fr else Vector((0.0, -1.0, 0.0))
+        ef_.z = 0.0
+        ef_.normalize()
+        keys.append((0.30, Vector(hd_[j]) + rel - dvec * float(ex_[0]) + Vector((0, 0, float(ex_[1])))
+                     + ef_ * float(ex_[2])))
         for dts, loc in keys:
             gl.location = loc
             gl.keyframe_insert('location', frame=fhit + dts * fps)
