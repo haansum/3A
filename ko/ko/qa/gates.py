@@ -148,6 +148,21 @@ def standing_ko_rules(m, oc=None):
     return bool(ok), v, lim
 
 
+def standing_ko_teeter_rules(m, oc=None):
+    """Outcome standing_ko_teeter_back (owner 2026-12-28: "knees don't buckle like that, she teeters
+    down. add a follow-up shot"): the standing rules above, but the knees keep their bend until the
+    hips land, and exactly one follow-up lands after her head is down. Limits by eye."""
+    ok, v, lim = standing_ko_rules(dict(m, single_strike=True), oc)
+    v.pop('single_strike'), lim.pop('single_strike')
+    extra = {'knee_flex_until_hips_down_deg': [None, 45.0], 'one_follow_up': [True, True],
+             'follow_up_after_head_down_s': [0.3, 0.9]}
+    extra.update({k: x for k, x in (oc or {}).items() if k in extra})
+    for k, (lo, hi) in extra.items():
+        v[k] = m.get(k)
+        ok = ok and v[k] is not None and (lo is None or v[k] >= lo) and (hi is None or v[k] <= hi)
+    return bool(ok), v, dict(lim, **extra)
+
+
 def check(sim_path, lock):
     z = np.load(sim_path, allow_pickle=False)
     t, dt = z['t'], float(z['dt'])
@@ -436,7 +451,7 @@ def check(sim_path, lock):
             rep['metrics']['contact_to_head_on_mat_s'] = round(ev['head_impact'] - tk, 3) if 'head_impact' in ev else None
         add(1, 'outcome_cage_headkick_fence', *headkick_fence_rules(mm, oc))
 
-    if oc.get('name') == 'standing_ko_fold_back':
+    if oc.get('name') in ('standing_ko_fold_back', 'standing_ko_teeter_back'):
         sl = json.loads(str(z['strikes'])) if 'strikes' in z else []
         mm = {'single_strike': len(sl) == 1, 'no_friction_slide': not (lock.get('sim') or {}).get('slide')}
         if sl:
@@ -467,7 +482,17 @@ def check(sim_path, lock):
                 'contact_to_back_down_s': first_down(('g_chest', 'g_spine', 'g_upper_arm_L', 'g_upper_arm_R')),
                 'fell_backward_m': round(float(pos('chest')[-1, 1] - pos('chest')[at(0), 1]), 3),   # she faces -y
                 'supine_end': bool(back_z[-1] < -0.7)})
-        add(1, 'outcome_standing_ko_fold_back', *standing_ko_rules(mm, oc))
+            if oc['name'] == 'standing_ko_teeter_back':
+                hips = mm['contact_to_hips_down_s']
+                kn = [list(z['joint_names']).index(f'shin_{s_}_flex') for s_ in 'LR']
+                fu = [s_ for s_ in sl[1:] if ev_.get('head_impact') is not None]
+                mm.update({
+                    'knee_flex_until_hips_down_deg': None if hips is None else
+                    round(float(np.degrees(q[at(1.0):at(hips)][:, kn]).max()), 1),
+                    'one_follow_up': len(sl) == 2,
+                    'follow_up_after_head_down_s': round(float(fu[0]['t']) - ev_['head_impact'], 3) if fu else None})
+        fn_ = standing_ko_rules if oc['name'] == 'standing_ko_fold_back' else standing_ko_teeter_rules
+        add(1, 'outcome_' + oc['name'], *fn_(mm, oc))
 
     # the owner's beat sheet for this take, when there is one (takes/beats/<take>.yaml or the
     # take's `sheet:` key): checked in addition to any archetype outcome (2026-11-17)

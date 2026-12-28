@@ -2,7 +2,7 @@
 the balance reflex is internal and off unless asked for."""
 import numpy as np
 
-from ko.qa.gates import standing_ko_rules
+from ko.qa.gates import standing_ko_rules, standing_ko_teeter_rules
 
 GOOD = {'single_strike': True, 'no_friction_slide': True, 'folded_tilt_deg': 70.0, 'pelvis_drop_while_out_m': 0.0,
         'foot_travel_while_out_m': 0.02, 'hands_below_shoulders_while_out': True, 'contact_to_hips_down_s': 3.01,
@@ -28,3 +28,13 @@ def test_back_axis_sign():
     back_z = lambda q: 2 * (q[2] * q[3] + q[0] * q[1])               # noqa: E731
     # she faces -y: her front is local -y; on her back the front points up, so local +y points down
     assert back_z(q(-np.pi / 2)) < -0.99 and back_z(q(np.pi / 2)) > 0.99
+
+
+def test_teeter_needs_straight_knees_and_one_follow_up():
+    good = dict(GOOD, single_strike=False, knee_flex_until_hips_down_deg=30.0, one_follow_up=True,
+                follow_up_after_head_down_s=0.5)
+    assert standing_ko_teeter_rules(good)[0]
+    for k, bad in (('knee_flex_until_hips_down_deg', 95.0), ('knee_flex_until_hips_down_deg', None),
+                   ('one_follow_up', False), ('follow_up_after_head_down_s', -0.2),
+                   ('follow_up_after_head_down_s', None), ('contact_to_hips_down_s', 1.7), ('supine_end', False)):
+        assert not standing_ko_teeter_rules(dict(good, **{k: bad}))[0], k

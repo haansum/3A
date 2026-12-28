@@ -500,6 +500,16 @@ POSES['fold_stand'] = {'thigh_L_flex': 42, 'shin_L_flex': 10, 'foot_L_dorsi': -1
 # ... and partly risen again just before the legs go (the clip's trunk comes up a little)
 POSES['fold_stand_half'] = dict(POSES['fold_stand'], **{'thigh_L_flex': 34, 'thigh_R_flex': 6,
                                                         'spine_flex': 18, 'chest_flex': 11})
+# T4 (owner 2026-12-28 "she teeters down"): legs keep a slight, uneven bend while she tips back over
+# her heels, toes lifting; no knee fold. Eyeballed from the clip.
+POSES['teeter_over_legs'] = {'thigh_L_flex': 42, 'shin_L_flex': 14, 'foot_L_dorsi': 14, 'thigh_L_abd': 4,
+                             'thigh_R_flex': 26, 'shin_R_flex': 26, 'foot_R_dorsi': 14, 'thigh_R_abd': 6}
+# arms fall away from the body as she lands (hands stay out of her lap), and the brief stiffening
+# after the follow-up: elbows nearly locked, arms raised out to the sides, uneven. Eyeballed.
+POSES['arms_fall_wide'] = {'upper_arm_L_abd': 0, 'upper_arm_L_flex': 5, 'forearm_L_flex': 15,
+                           'upper_arm_R_abd': 5, 'upper_arm_R_flex': 5, 'forearm_R_flex': 30}
+POSES['arms_wide_stiff'] = {'upper_arm_L_abd': -8, 'upper_arm_L_flex': 38, 'forearm_L_flex': 4,
+                            'upper_arm_R_abd': 6, 'upper_arm_R_flex': 48, 'forearm_R_flex': 6}
 # S5: legs slid out nearly straight and close together, one arm out to the side, the other bent up
 # beside the head, hands away from the hips. Eyeballed from the clip's lying shot.
 POSES['supine_settle'] = {'thigh_L_flex': 6, 'shin_L_flex': 10, 'foot_L_dorsi': -20, 'thigh_L_abd': -8,

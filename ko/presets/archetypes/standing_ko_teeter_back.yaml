@@ -1,0 +1,80 @@
+# Standing KO, second reading of the owner's clip (owner 2026-12-28: "knees don't buckle like that,
+# she teeters down. add a follow-up shot"). S1-S3 as in standing_ko_fold_back. New:
+#  T4 the legs do NOT fold: she rocks on her feet, the weight goes back over the heels, toes lift, and
+#     she tips over backward in one piece, still hunched, knees keeping their slight bend; hips land
+#     first (~3.05 s after contact in the clip), then the back
+#  T5 a follow-up punch from above ~0.5 s after her head reaches the canvas (not in the clip: owner
+#     request); the head turns with it, the arms stiffen briefly, then everything goes slack
+# Checked by the outcome gate standing_ko_teeter_back. Poses, tones and the rock are set by eye.
+name: standing_ko_teeter_back
+sim:
+  dt: 0.0015
+  duration: 7.5
+  settle: 0.6
+  self_pairs: [[chest, forearm_L], [chest, forearm_R], [chest, hand_L], [chest, hand_R],
+               [bust_L, upper_arm_L], [bust_L, upper_arm_R], [bust_R, upper_arm_L], [bust_R, upper_arm_R],
+               [bust_L, forearm_R], [bust_R, forearm_L], [bust_L, hand_R], [bust_R, hand_L]]
+bake:
+  fists: {stance: 1.0, relaxed: 0.2, release: 0.3}
+  face_timeline:
+    - {at: start, keys: {eyebrows_down: 0.2, eyebrows_anger: 0.15, mouth_clench: 0.3}}
+    - {at: hook, dt: -0.02, keys: {eyebrows_down: 0.3, eyebrows_anger: 0.25, mouth_clench: 0.4}}
+    - {at: hook, dt: 0.0, keys: {mouth_clench: 0.4, mouth_slide_R: 0.4, eye_half_close_L: 0.6, eye_half_close_R: 0.35}}   # contact: shut
+    - {at: hook, dt: 0.3, keys: &out {mouth_A: 0.35, mouth_sad: 0.3, eye_half_close_L: 0.6, eye_half_close_R: 0.5, eye_r_look_up: 0.6, eye_l_look_up: 0.6, eyebrows_up: 0.15}}
+    - {at: hook, dt: 6.0, keys: *out}
+motion:
+  assist_cap: 0.15
+  reference:
+    type: procedural
+    keys:
+      - {t: 0.0, pose: stance, advance: 0.0}
+      - {t: 0.45, pose: stance, advance: 0.0}
+      - {t: 0.68, pose: cross_upright, advance: 0.0}     # S1
+      - {t: 0.95, pose: cross_upright, advance: 0.0}
+      - {t: 1.5, pose: fold_stand, advance: -0.08}       # S2, S3
+      - {t: 1.9, pose: fold_stand, advance: -0.08}
+      - {t: 2.25, pose: fold_stand_half, advance: -0.22} # T4: rocks back ...
+      - {t: 2.6, pose: fold_stand, advance: 0.0}         #     ... half caught, dips again ...
+      - {t: 2.95, pose: fold_stand_half, advance: -0.60} #     ... and over the heels
+strikes:
+  # she faces -y, her left is +x: the punch travels to her right and a little back
+  - {name: hook, t: 0.7, body: head, impulse: 5.0, duration: 0.012, dir: [-1.0, 0.3, 0.05], frame: world,
+     offset: [0.05, -0.05, -0.08], ko: true, ko_delay: 0.01, prop: glove,
+     prop_exit: [0.15, -0.1, 0.75]}   # render only: leaves across her front, not down the lens
+  - {name: followup_1, after: head_impact, t: 0.5, body: head, impulse: 5.0, duration: 0.012, dir: [0.45, 0.1, -1.0],
+     frame: world, offset: [-0.03, -0.07, -0.03], ko: false, prop: glove}
+controller:
+  track_hz: 3.0
+  zeta: 1.0
+  # internal postural reflex while she is out on her feet (control.py _balance); by eye
+  balance: {k_ankle: 2.0, k_hip: 1.0, k_lat: 1.0, td: 0.3, ahead: [[0.0, 0.05], [1.3, 0.05], [1.6, -0.08], [1.95, 0.1], [2.25, -0.35]], cap_deg: 25}
+  consciousness:
+    driver: scripted
+    keys: [[0.0, 1.0], [0.25, 0.65], [2.15, 0.6], [2.35, 0.0]]
+    target: follow
+    assist: scale
+    t_relax: 0.5
+    curves:
+      neck: [[0.0, 0.0], [0.65, 0.05], [1.0, 1.0]]
+      arms: [[0.0, 0.0], [0.65, 0.03], [1.0, 1.0]]
+      trunk: [[0.0, 0.0], [0.6, 0.6], [1.0, 1.0]]
+      legs: [[0.0, 0.0], [0.6, 1.0], [1.0, 1.0]]
+  breath: {period: 4.0, amp_deg: 2.0}
+  ko:
+    tier: shaped
+    off_ramp: 0.04
+    residual: {neck: 0.05, trunk: 0.05, arm: 0.03, leg: 0.03}
+    activation: {tau_up: 0.08, tau_down: 0.06}
+    target_filter: {hz: 6.0, zeta: 1.0}
+    tone_wander: {sigma: 0.10, tau: 0.6}
+    phases:
+      # T4: no buckle. Legs and trunk hold their shape while she goes over the heels
+      - {after: L_half, t: 0.0, rise: 0.05, hold: 0.75, fade: 0.5, regions: [leg_L, leg_R], tone: 0.8, pose: teeter_over_legs, replace: true}
+      - {after: L_half, t: 0.0, rise: 0.05, hold: 0.55, fade: 0.4, regions: [trunk], tone: 0.6, pose: fold_stand_half, replace: true}
+      # settles flat
+      - {after: L_half, t: 0.45, rise: 0.15, hold: 1.2, fade: 0.5, regions: [arm_L, arm_R], tone: 0.5, pose: arms_fall_wide, replace: true}
+      - {after: head_impact, t: 0.05, rise: 0.3, hold: 1.0, fade: 0.8, regions: [leg_L, leg_R], tone: 0.4, pose: supine_settle, replace: true}
+      # T5: brief stiffening with the follow-up, then slack
+      - {after: followup_1, t: 0.03, rise: 0.08, hold: 0.45, fade: 0.9, regions: [arm_L, arm_R], tone: 0.6, pose: arms_wide_stiff, replace: true, stagger: {arm_R: 0.08}, gain: {arm_R: 0.75}}
+outcome:
+  name: standing_ko_teeter_back
