@@ -184,8 +184,13 @@ def headkick_posture(z, tk):
     def first(f, *names):
         i = np.nonzero(load(*names)[k0:] > f)[0]
         return round(float(i[0] * dt), 3) if len(i) else None
+    def low(b, h):
+        # joint centre within arm / shoulder thickness of the mat. Contact alone cannot tell the two
+        # apart: the upper-arm capsule touches with its elbow end first
+        i = np.nonzero(P(b)[k0:, 2] < h)[0]
+        return round(float(i[0] * dt), 3) if len(i) else None
     t_ = {'hips': first(0.05, 'pelvis', 'thigh_L', 'thigh_R'), 'hand': first(0.0, 'hand_L'),
-          'elbow': first(0.0, 'forearm_L'), 'shoulder': first(0.0, 'upper_arm_L'), 'head': first(0.0, 'head')}
+          'elbow': low('forearm_L', 0.08), 'shoulder': low('upper_arm_L', 0.12), 'head': first(0.0, 'head')}
     m = {'times': t_}
     seq = [t_[k] for k in ('hips', 'hand', 'elbow', 'shoulder', 'head')]
     # contacts closer than 20 ms count as together (the clip is 30 fps)

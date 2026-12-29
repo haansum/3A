@@ -41,19 +41,22 @@ def test_posture_rules():
         assert not headkick_posture_rules(dict(POSTURE, **{k: bad}))[0], k
 
 
-def _sim(angle, about, order=('pelvis', 'hand_L', 'forearm_L', 'upper_arm_L', 'head')):
+def _sim(angle, about, t_elbow=0.6, t_shoulder=0.65, t_head=0.7):
     """a rigid figure tipped by `angle` deg about a world axis (she faces -y, her left is +x)"""
-    b = ['pelvis', 'chest', 'thigh_L', 'thigh_R', 'upper_arm_L', 'upper_arm_R']
-    p0 = np.array([[0, 0, 0], [0, 0, .3], [.1, 0, 0], [-.1, 0, 0], [.2, 0, .4], [-.2, 0, .4]])
+    b = ['pelvis', 'chest', 'thigh_L', 'thigh_R', 'upper_arm_L', 'upper_arm_R', 'forearm_L']
+    p0 = np.array([[0, 0, 0], [0, 0, .3], [.1, 0, 0], [-.1, 0, 0], [.2, 0, .4], [-.2, 0, .4], [.4, 0, .4]])
     a = np.radians(angle)
     x, y, z = about
     K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
     R = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
     q = np.r_[np.cos(a / 2), np.sin(a / 2) * np.array(about)]
-    n, g = 1000, ['canvas'] + ['g_' + o for o in ('pelvis', 'hand_L', 'forearm_L', 'upper_arm_L', 'head')]
-    C = [[int((0.5 + 0.05 * i) / 0.001), 0, g.index('g_' + o), 0.0, 100.0, 0.0] for i, o in enumerate(order)]
+    n, g = 1000, ['canvas', 'g_pelvis', 'g_hand_L', 'g_head']
+    C = [[int(u * 1000), 0, i + 1, 0.0, 100.0, 0.0] for i, u in enumerate((0.5, 0.55, t_head))]
+    X = np.repeat((p0 @ R.T)[None], n, 0) + [0, 0, 1.0]
+    for j, u in ((6, t_elbow), (4, t_shoulder)):         # joint centre reaches the mat at u
+        X[int(u * 1000):, j, 2] = 0.05
     return {'dt': 0.001, 'mass': 60.0, 'body_names': b, 'geom_names': g, 'contacts': np.array(C),
-            'xpos': np.repeat((p0 @ R.T)[None], n, 0), 'xquat': np.tile(q, (n, len(b), 1))}
+            'xpos': X, 'xquat': np.tile(q, (n, len(b), 1))}
 
 
 def test_posture_measurement_signs():
@@ -65,5 +68,7 @@ def test_posture_measurement_signs():
     assert m['landing_order_hips_hand_elbow_shoulder_head'] and m['rest_left_shoulder_below_right_m'] > 0.1
     assert abs(headkick_posture(_sim(90, (0, 1, 0)), 0.0)['rest_chest_off_up_deg'] - 90) < 1     # on her side
     assert headkick_posture(_sim(-90, (1, 0, 0)), 0.0)['rest_chest_off_up_deg'] < 1              # flat on her back
-    m = headkick_posture(_sim(30, (0, 1, 0), ('pelvis', 'head', 'hand_L', 'forearm_L', 'upper_arm_L')), 0.0)
+    m = headkick_posture(_sim(30, (0, 1, 0), t_head=0.4), 0.0)
     assert not m['landing_order_hips_hand_elbow_shoulder_head']
+    m = headkick_posture(_sim(30, (0, 1, 0), t_shoulder=0.52), 0.0)
+    assert not m['landing_order_hips_hand_elbow_shoulder_head'] and m['times']['shoulder'] == 0.52
