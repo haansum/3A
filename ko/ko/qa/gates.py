@@ -197,7 +197,9 @@ def headkick_posture(z, tk):
     m['left_hand_on_mat_s'] = t_['hand']
     if t_['hand'] is not None:
         a = k0 + int(t_['hand'] / dt)
-        w = load('hand_L')[a:a + int(0.25 / dt)]
+        # averaged over one clip frame (33 ms): support, not the 1-2 step spike of a hand landing
+        nk = max(1, int(round(0.033 / dt)))
+        w = np.convolve(load('hand_L'), np.ones(nk) / nk, 'same')[a:a + int(0.25 / dt)]
         m['left_hand_peak_load_bw'] = round(float(w.max()), 3)
         m['left_hand_load_falls'] = bool(w[len(w) // 2:].mean() <= w[:len(w) // 2].mean())
     m['rest_left_shoulder_below_right_m'] = round(float(P('upper_arm_R')[-1, 2] - P('upper_arm_L')[-1, 2]), 3)

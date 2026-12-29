@@ -490,6 +490,26 @@ POSES['knees_together_L'] = {'thigh_L_flex': 50, 'thigh_L_abd': -6, 'shin_L_flex
 # resting on her waistband once she was on her back). Eyeballed.
 POSES['arms_out_limp'] = {'upper_arm_L_abd': -20, 'upper_arm_L_flex': 20, 'forearm_L_flex': 30, 'hand_L_flex': 20,
                           'upper_arm_R_abd': 5, 'upper_arm_R_flex': 30, 'forearm_R_flex': 25, 'hand_R_flex': 25}
+# Head-kick posture (2026-12-29, owner's cage clip): she tips to her LEFT as she sits. Trunk bends to
+# her left without curling forward; the left knee folds deeper than the right, so the left hip drops
+# first; the left arm hangs straight and out so the hand meets the mat, then the elbow gives.
+POSES['tip_side_L'] = {'spine_lat': 22, 'chest_lat': 16, 'neck_lat': 14, 'spine_flex': -6, 'chest_flex': -4,
+                       'neck_flex': 4}
+POSES['sit_left_legs'] = {'thigh_L_flex': 95, 'shin_L_flex': 115, 'foot_L_dorsi': 10, 'thigh_L_abd': 14,
+                          'thigh_R_flex': 60, 'shin_R_flex': 65, 'foot_R_dorsi': 8, 'thigh_R_abd': -6}
+POSES['arm_L_reach_mat'] = {'upper_arm_L_abd': -35, 'upper_arm_L_flex': 5, 'forearm_L_flex': 14, 'hand_L_flex': -20,
+                            'upper_arm_R_abd': -50, 'upper_arm_R_flex': 20, 'forearm_R_flex': 50, 'hand_R_flex': 20}
+POSES['arm_L_folds'] = {'upper_arm_L_abd': 10, 'upper_arm_L_flex': 30, 'forearm_L_flex': 95, 'hand_L_flex': 20,
+                        'upper_arm_R_abd': -62, 'upper_arm_R_flex': 30, 'forearm_R_flex': 75, 'hand_R_flex': 15}
+# rest on her left side: left arm out, right arm across the belly, right knee bent and raised
+POSES['side_rest_L'] = {'upper_arm_L_abd': 5, 'upper_arm_L_flex': 50, 'forearm_L_flex': 25, 'hand_L_flex': 15,
+                        'upper_arm_R_abd': -65, 'upper_arm_R_flex': 30, 'forearm_R_flex': 80, 'hand_R_flex': 15}
+POSES['side_rest_L_legs'] = {'thigh_L_flex': 25, 'shin_L_flex': 45, 'foot_L_dorsi': -25, 'thigh_L_abd': 0,
+                             'thigh_R_flex': 60, 'shin_R_flex': 85, 'foot_R_dorsi': -20, 'thigh_R_abd': 0}
+# both bent knees fall to her LEFT (left hip opens out, right thigh crosses in): takes the planted
+# left foot away, so the pelvis rolls onto the left hip instead of squatting on it
+POSES['knees_drop_L'] = {'thigh_L_flex': 45, 'thigh_L_abd': 40, 'shin_L_flex': 95, 'foot_L_dorsi': -25,
+                         'thigh_R_flex': 55, 'thigh_R_abd': -25, 'shin_R_flex': 70, 'foot_R_dorsi': -10}
 # Standing KO (2026-12-27, owner's boxing clip): out on her feet, folded at the hips and waist with
 # the hips shifted back over the feet, knees nearly straight, head hanging. Eyeballed from the clip.
 POSES['fold_stand'] = {'thigh_L_flex': 42, 'shin_L_flex': 10, 'foot_L_dorsi': -12, 'thigh_L_abd': 6,
