@@ -128,6 +128,85 @@ def headkick_fence_rules(m, oc=None):
     return bool(ok), v, lim
 
 
+HEADKICK_POSTURE = {                                  # name: [min, max]; estimates, see headkick_posture_rules
+    'forward_pitch_until_hips_down_deg': [None, 25.0],
+    'left_lean_at_hips_down_deg': [10.0, 45.0],
+    'left_hand_on_mat_s': [0.45, 0.65],
+    'left_hand_peak_load_bw': [None, 0.25],
+    'left_hand_load_falls': [True, True],
+    'landing_order_hips_hand_elbow_shoulder_head': [True, True],
+    'rest_left_shoulder_below_right_m': [0.05, None],
+    'rest_chest_off_up_deg': [30.0, 75.0]}
+
+
+def headkick_posture_rules(m, oc=None):
+    """Posture of the cage head-kick fall (2026-12-29). Targets read by eye from the owner's clip, her
+    own left/right, +-0.05 s and +-15 deg: hips sink with the trunk near upright; she tips to her LEFT
+    as she sits, never forward; the left hand touches without holding her up; elbow, shoulder, head
+    follow; she rests on her left side with the chest turned partly up. Returns (ok, values, limits)."""
+    lim = dict(HEADKICK_POSTURE, **{k: x for k, x in (oc or {}).items() if k in HEADKICK_POSTURE})
+    v = {k: m.get(k) for k in lim}
+    bad = [k for k, (lo, hi) in lim.items()
+           if v[k] is None or (lo is not None and v[k] < lo) or (hi is not None and v[k] > hi)]
+    return not bad, v, lim
+
+
+def headkick_posture(z, tk):
+    """Measurements for headkick_posture_rules from a sim.npz mapping; tk = kick contact time.
+    Trunk line = hip midpoint to shoulder midpoint, split into forward pitch and left lean in the
+    pelvis heading (horizontal part of her left axis)."""
+    dt, W = float(z['dt']), float(z['mass']) * 9.81
+    bn, gn = [str(n) for n in z['body_names']], [str(n) for n in z['geom_names']]
+    X, Q, C = z['xpos'], z['xquat'], z['contacts']
+    n, k0 = len(X), int(round(tk / dt))
+    P = lambda b: X[:, bn.index(b)]                      # noqa: E731
+
+    def axis(b, j):                                      # world direction of a body's local axis j
+        w, x, y, zz = Q[:, bn.index(b)].T
+        return np.stack([[1 - 2 * (y * y + zz * zz), 2 * (x * y + w * zz), 2 * (x * zz - w * y)],
+                         [2 * (x * y - w * zz), 1 - 2 * (x * x + zz * zz), 2 * (y * zz + w * x)]][j], 1)
+    left = axis('pelvis', 0) * [1.0, 1.0, 0.0]
+    left /= np.linalg.norm(left, axis=1, keepdims=True) + 1e-9
+    fwd = np.stack([left[:, 1], -left[:, 0], 0 * left[:, 0]], 1)
+    u = 0.5 * (P('upper_arm_L') + P('upper_arm_R')) - 0.5 * (P('thigh_L') + P('thigh_R'))
+    pitch = np.degrees(np.arctan2((u * fwd).sum(1), u[:, 2]))
+    lean = np.degrees(np.arctan2((u * left).sum(1), u[:, 2]))
+    cv = gn.index('canvas')
+    step, on = C[:, 0].astype(int), np.where(C[:, 1] == cv, C[:, 2], C[:, 1]).astype(int)
+    mat = (C[:, 1] == cv) | (C[:, 2] == cv)
+
+    def load(*names):
+        k = mat & np.isin(on, [gn.index('g_' + x) for x in names if 'g_' + x in gn])
+        out = np.zeros(n)
+        np.add.at(out, step[k], C[k, 4])
+        return out / W
+
+    def first(f, *names):
+        i = np.nonzero(load(*names)[k0:] > f)[0]
+        return round(float(i[0] * dt), 3) if len(i) else None
+    t_ = {'hips': first(0.05, 'pelvis', 'thigh_L', 'thigh_R'), 'hand': first(0.0, 'hand_L'),
+          'elbow': first(0.0, 'forearm_L'), 'shoulder': first(0.0, 'upper_arm_L'), 'head': first(0.0, 'head')}
+    m = {'times': t_}
+    seq = [t_[k] for k in ('hips', 'hand', 'elbow', 'shoulder', 'head')]
+    # contacts closer than 20 ms count as together (the clip is 30 fps)
+    m['landing_order_hips_hand_elbow_shoulder_head'] = None not in seq and all(b >= a - 0.02 for a, b in zip(seq, seq[1:]))
+    if t_['hips'] is not None:
+        ih = k0 + int(t_['hips'] / dt)
+        m['forward_pitch_until_hips_down_deg'] = round(float(pitch[k0:ih + 1].max()), 1)
+        m['left_lean_at_hips_down_deg'] = round(float(lean[ih]), 1)
+    m['left_hand_on_mat_s'] = t_['hand']
+    if t_['hand'] is not None:
+        a = k0 + int(t_['hand'] / dt)
+        w = load('hand_L')[a:a + int(0.25 / dt)]
+        m['left_hand_peak_load_bw'] = round(float(w.max()), 3)
+        m['left_hand_load_falls'] = bool(w[len(w) // 2:].mean() <= w[:len(w) // 2].mean())
+    m['rest_left_shoulder_below_right_m'] = round(float(P('upper_arm_R')[-1, 2] - P('upper_arm_L')[-1, 2]), 3)
+    m['rest_chest_off_up_deg'] = round(float(np.degrees(np.arccos(np.clip(-axis('chest', 1)[-1, 2], -1, 1)))), 1)
+    m['trace'] = {round(s_, 2): (round(float(pitch[min(n - 1, k0 + int(s_ / dt))])), round(float(lean[min(n - 1, k0 + int(s_ / dt))])))
+                  for s_ in (0.0, 0.2, 0.35, 0.45, 0.55, 0.65, 0.78, 0.85)}
+    return m
+
+
 def standing_ko_rules(m, oc=None):
     """Outcome standing_ko_fold_back (2026-12-27): the owner's boxing clip read as rules S1-S5
     (presets/archetypes/standing_ko_fold_back.yaml). Seconds from punch contact. Clip: folded by
@@ -450,6 +529,10 @@ def check(sim_path, lock):
             rep['metrics']['contact_to_hand_on_mat_s'] = first_canvas(('g_hand_L', 'g_hand_R'), 0.0)   # K4, not gated
             rep['metrics']['contact_to_head_on_mat_s'] = round(ev['head_impact'] - tk, 3) if 'head_impact' in ev else None
         add(1, 'outcome_cage_headkick_fence', *headkick_fence_rules(mm, oc))
+        pm = headkick_posture(z, tk) if sl else {}
+        rep['metrics']['headkick_landing_times_s'] = pm.get('times')
+        rep['metrics']['headkick_trunk_pitch_leanleft_deg'] = pm.get('trace')
+        add(1, 'posture_cage_headkick_fence', *headkick_posture_rules(pm, oc))
 
     if oc.get('name') in ('standing_ko_fold_back', 'standing_ko_teeter_back'):
         sl = json.loads(str(z['strikes'])) if 'strikes' in z else []
